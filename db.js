@@ -18,5 +18,20 @@ CREATE TABLE IF NOT EXISTS lm_rooms (id INTEGER PRIMARY KEY AUTOINCREMENT, name 
 CREATE TABLE IF NOT EXISTS lm_msgs (id INTEGER PRIMARY KEY AUTOINCREMENT, room_id INTEGER NOT NULL, user_id INTEGER NOT NULL, body TEXT NOT NULL, reply_to INTEGER, created_at TEXT NOT NULL DEFAULT (datetime('now')));
 CREATE INDEX IF NOT EXISTS lm_msgs_room ON lm_msgs(room_id, id);
 `);
-if (!db.prepare('SELECT 1 x FROM lm_rooms').get()) db.prepare("INSERT INTO lm_rooms (name) VALUES ('العامة')").run();
+for (const q of [
+  "ALTER TABLE lm_users ADD COLUMN role TEXT NOT NULL DEFAULT 'member'",
+  "ALTER TABLE lm_users ADD COLUMN banned INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE lm_users ADD COLUMN msg_count INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE lm_users ADD COLUMN active_days INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE lm_users ADD COLUMN last_day TEXT",
+  "ALTER TABLE lm_users ADD COLUMN bonus INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE lm_rooms ADD COLUMN kind TEXT NOT NULL DEFAULT 'room'",
+  "ALTER TABLE lm_msgs ADD COLUMN img TEXT",
+]) { try { db.exec(q); } catch (e) {} }
+db.exec(`
+CREATE TABLE IF NOT EXISTS lm_dm (room_id INTEGER PRIMARY KEY, a INTEGER NOT NULL, b INTEGER NOT NULL, UNIQUE(a,b));
+CREATE TABLE IF NOT EXISTS lm_reads (user_id INTEGER NOT NULL, room_id INTEGER NOT NULL, last_id INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(user_id, room_id));
+CREATE TABLE IF NOT EXISTS lm_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, msg_id INTEGER NOT NULL, reporter INTEGER NOT NULL, reason TEXT, body TEXT, author INTEGER, status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL DEFAULT (datetime('now')));
+`);
+if (!db.prepare("SELECT 1 x FROM lm_rooms WHERE kind='room'").get()) db.prepare("INSERT INTO lm_rooms (name) VALUES ('العامة')").run();
 module.exports = db;
