@@ -1,0 +1,22 @@
+const path = require('path'), fs = require('fs');
+const DIR = path.join(__dirname, 'data'); fs.mkdirSync(DIR, { recursive: true });
+const URL_ = process.env.TURSO_DATABASE_URL || '', TOK = process.env.TURSO_AUTH_TOKEN || '';
+function wrap(raw) {
+  return new Proxy(raw, { get(t, p) {
+    if (p === 'prepare') return (sql) => { const s = t.prepare(sql); const g = s.get.bind(s);
+      s.get = (...a) => { const r = g(...a); if (r && r._metadata) { const { _metadata, ...rest } = r; return rest; } return r; }; return s; };
+    const v = t[p]; return typeof v === 'function' ? v.bind(t) : v; } });
+}
+let db;
+if (URL_) { const L = require('libsql'); db = wrap(new L(path.join(DIR, 'lamma-replica.db'), { syncUrl: URL_, authToken: TOK, syncInterval: 30 })); }
+else { const D = require('better-sqlite3'); db = new D(path.join(DIR, 'lamma.db')); db.pragma('journal_mode = WAL'); }
+// all tables prefixed lm_ so they never touch other apps sharing the free database
+db.exec(`
+CREATE TABLE IF NOT EXISTS lm_users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE NOT NULL, nick TEXT NOT NULL, pass TEXT NOT NULL, color INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS lm_sessions (token TEXT PRIMARY KEY, user_id INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS lm_rooms (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, created_by INTEGER, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS lm_msgs (id INTEGER PRIMARY KEY AUTOINCREMENT, room_id INTEGER NOT NULL, user_id INTEGER NOT NULL, body TEXT NOT NULL, reply_to INTEGER, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE INDEX IF NOT EXISTS lm_msgs_room ON lm_msgs(room_id, id);
+`);
+if (!db.prepare('SELECT 1 x FROM lm_rooms').get()) db.prepare("INSERT INTO lm_rooms (name) VALUES ('العامة')").run();
+module.exports = db;

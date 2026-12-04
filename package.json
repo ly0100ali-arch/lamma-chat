@@ -1,0 +1,9 @@
+{
+  "name": "lamma-chat",
+  "version": "0.1.0",
+  "description": "لمّة - دردشة للأصحاب",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "better-sqlite3": "^13.2.0", "libsql": "^0.5.29", "express": "^5.3.0", "cookie-parser": "^1.4.7" }
+}
