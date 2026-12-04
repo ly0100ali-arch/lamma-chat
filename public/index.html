@@ -131,6 +131,8 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
   <label for="user">اسم المستخدم (إنجليزي)</label><input class="in" id="user" dir="ltr" maxlength="20" autocapitalize="none" autocomplete="username" inputmode="latin">
   <label for="pass">كلمة السر</label><div class="pw"><input class="in" id="pass" type="password" minlength="6" autocomplete="current-password"><button type="button" id="eye" aria-label="إظهار">👁</button></div>
   <div id="f-inv"><label for="inv">كود الدعوة (اطلبه من صاحبك)</label><input class="in" id="inv" dir="ltr" autocapitalize="none" autocomplete="off"></div>
+  <div id="f-own" class="hidden"><label for="own">كود صاحب الموقع (لمرة واحدة)</label><input class="in" id="own" dir="ltr" autocapitalize="none" autocomplete="off"></div>
+  <button class="link hidden" type="button" id="ownlink" style="margin-top:2px">أنا صاحب الموقع</button>
   <p class="err" id="err"></p>
   <button class="btn" id="go" style="margin-top:6px">دخول</button>
   <p class="sub" style="font-size:13px;margin:14px 0 0;text-align:center">من غير إيميل ولا رقم تليفون. اسم ظاهر وكلمة سر بس.</p>
@@ -168,7 +170,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
 const $=id=>document.getElementById(id);
 const COLORS=['#f5a524','#3ddc97','#6ec1ff','#ff8fab','#b69cff','#ffd166','#7ee0d3','#ff9f68'];
 const EMO=['😂','❤️','😍','🔥','👍','😅','🙏','😭','😎','🤣','💔','🎉','👀','😉','🥹','😡','💪','🤝','☕','⚽'];
-const ERR={invite:'كود الدعوة غلط',username:'اسم المستخدم 3 إلى 20 حرف إنجليزي أو رقم أو _',nick:'الاسم قصير',password:'كلمة السر 6 حروف على الأقل',banned:'الحساب ده موقوف',img:'الصورة كبيرة أو مش مدعومة',taken:'اسم المستخدم محجوز',bad:'اسم المستخدم أو كلمة السر غلط',slow:'استنى شوية وجرّب تاني'};
+const ERR={invite:'كود الدعوة غلط',owner_code:'كود صاحب الموقع غلط أو اتستخدم قبل كده',username:'اسم المستخدم 3 إلى 20 حرف إنجليزي أو رقم أو _',nick:'الاسم قصير',password:'كلمة السر 6 حروف على الأقل',banned:'الحساب ده موقوف',img:'الصورة كبيرة أو مش مدعومة',taken:'اسم المستخدم محجوز',bad:'اسم المستخدم أو كلمة السر غلط',slow:'استنى شوية وجرّب تاني'};
 const TE={newbie:'',bronze:'🥉',silver:'🥈',gold:'🥇',diamond:'💎'};const tb=u=>(u.role==='owner'?'👑':'')+(TE[u.tier]||'');
 let me=null,rooms=[],cur=null,unread={},msgs=[],replyTo=null,es=null,online=[],typers={},signup=false,sel=null,loadingOld=false,noMore=false;
 async function api(p,o={}){const r=await fetch('/api'+p,{method:o.method||'GET',headers:o.body?{'Content-Type':'application/json'}:{},body:o.body?JSON.stringify(o.body):undefined,credentials:'same-origin'});let j={};try{j=await r.json()}catch{}if(!r.ok){const e=new Error(j.error||'x');e.code=j.error;e.status=r.status;throw e}return j}
@@ -178,11 +180,12 @@ function linkify(s){return esc(s).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" 
 const tm=d=>new Date(d.replace(' ','T')+'Z').toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});
 const dayOf=d=>new Date(d.replace(' ','T')+'Z').toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'});
 
-function setMode(s){signup=s;$('t-in').classList.toggle('on',!s);$('t-up').classList.toggle('on',s);$('f-nick').classList.toggle('hidden',!s);$('f-inv').classList.toggle('hidden',!(s&&cfg.inviteRequired));$('go').textContent=s?'سجّل':'دخول';$('pass').autocomplete=s?'new-password':'current-password';$('err').textContent=''}
-let cfg={inviteRequired:true};
+function setMode(s){signup=s;ownMode=false;$('f-own').classList.add('hidden');$('ownlink').classList.toggle('hidden',!(s&&cfg.ownerClaimable));$('ownlink').textContent='أنا صاحب الموقع';$('t-in').classList.toggle('on',!s);$('t-up').classList.toggle('on',s);$('f-nick').classList.toggle('hidden',!s);$('f-inv').classList.toggle('hidden',!(s&&cfg.inviteRequired));$('go').textContent=s?'سجّل':'دخول';$('pass').autocomplete=s?'new-password':'current-password';$('err').textContent=''}
+let cfg={inviteRequired:true},ownMode=false;
+$('ownlink').onclick=()=>{ownMode=!ownMode;$('f-own').classList.toggle('hidden',!ownMode);$('f-inv').classList.toggle('hidden',ownMode);$('ownlink').textContent=ownMode?'رجوع لكود الدعوة':'أنا صاحب الموقع'};
 $('t-in').onclick=()=>setMode(false);$('t-up').onclick=()=>setMode(true);$('eye').onclick=()=>{const p=$('pass');p.type=p.type==='password'?'text':'password'};
 $('form').onsubmit=async e=>{e.preventDefault();$('go').disabled=true;$('err').textContent='';
- try{await api(signup?'/signup':'/login',{method:'POST',body:{username:$('user').value,password:$('pass').value,nick:$('nick').value,invite:$('inv').value}});await boot()}
+ try{await api(signup?'/signup':'/login',{method:'POST',body:{username:$('user').value,password:$('pass').value,nick:$('nick').value,invite:$('inv').value,owner_code:ownMode?$('own').value:''}});await boot()}
  catch(x){$('err').textContent=ERR[x.code]||'حصل خطأ، جرّب تاني'}$('go').disabled=false};
 const logout=async()=>{await api('/logout',{method:'POST'});location.reload()};
 

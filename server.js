@@ -1,6 +1,8 @@
 const express = require('express'), cookieParser = require('cookie-parser'), crypto = require('crypto'), path = require('path');
 const db = require('./db');
 const INVITE = (process.env.INVITE_CODE || '').trim();
+const OWNER_CODE = (process.env.OWNER_SETUP_CODE || '').trim();
+const sameStr = (a, b) => { const x = crypto.createHash('sha256').update(String(a)).digest(), y = crypto.createHash('sha256').update(String(b)).digest(); return crypto.timingSafeEqual(x, y); };
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
@@ -54,13 +56,17 @@ app.get('/api/config', (q, r) => r.json({ inviteRequired: !!INVITE, tiers: TIERS
 app.post('/api/signup', (req, res) => {
   if (limited('su' + req.ip, 10, 600000)) return res.status(429).json({ error: 'slow' });
   const username = clean(req.body.username, 20).toLowerCase(), nick = clean(req.body.nick, 24), pw = String(req.body.password || '');
-  if (INVITE && String(req.body.invite || '').trim() !== INVITE) return res.status(403).json({ error: 'invite' });
+  // the owner role is claimed only with the separate one-time setup code, and only while no owner exists
+  const claim = String(req.body.owner_code || '').trim();
+  const noOwner = !db.prepare("SELECT 1 x FROM lm_users WHERE role='owner'").get();
+  const wantsOwner = !!claim;
+  if (wantsOwner) { if (!OWNER_CODE || !noOwner || !sameStr(claim, OWNER_CODE)) return res.status(403).json({ error: 'owner_code' }); }
+  else if (INVITE && String(req.body.invite || '').trim() !== INVITE) return res.status(403).json({ error: 'invite' });
   if (!/^[a-z0-9_]{3,20}$/.test(username)) return res.status(422).json({ error: 'username' });
   if (nick.length < 2) return res.status(422).json({ error: 'nick' });
   if (pw.length < 6) return res.status(422).json({ error: 'password' });
   if (db.prepare('SELECT 1 x FROM lm_users WHERE username=?').get(username)) return res.status(409).json({ error: 'taken' });
-  const first = !db.prepare('SELECT 1 x FROM lm_users').get();
-  const r = db.prepare('INSERT INTO lm_users (username,nick,pass,color,role,last_day,active_days) VALUES (?,?,?,?,?,?,1)').run(username, nick, hash(pw), Math.floor(Math.random() * 8), first ? 'owner' : 'member', today());
+  const r = db.prepare('INSERT INTO lm_users (username,nick,pass,color,role,last_day,active_days) VALUES (?,?,?,?,?,?,1)').run(username, nick, hash(pw), Math.floor(Math.random() * 8), wantsOwner ? 'owner' : 'member', today());
   startSession(res, Number(r.lastInsertRowid)); broadcast({ t: 'users' }); res.json({ ok: true });
 });
 app.post('/api/login', (req, res) => {
