@@ -51,7 +51,7 @@ function startSession(res, uid) {
 function touchDay(u) { const d = today(); const r = db.prepare('SELECT last_day FROM lm_users WHERE id=?').get(u.id); if (r && r.last_day !== d) db.prepare('UPDATE lm_users SET last_day=?, active_days=active_days+1 WHERE id=?').run(d, u.id); }
 
 app.get('/healthz', (q, r) => r.send('ok'));
-app.get('/api/config', (q, r) => r.json({ inviteRequired: !!INVITE, tiers: TIERS }));
+app.get('/api/config', (q, r) => r.json({ inviteRequired: !!INVITE, ownerClaimable: !!OWNER_CODE && !db.prepare("SELECT 1 x FROM lm_users WHERE role='owner'").get(), tiers: TIERS }));
 
 app.post('/api/signup', (req, res) => {
   if (limited('su' + req.ip, 10, 600000)) return res.status(429).json({ error: 'slow' });
