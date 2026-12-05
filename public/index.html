@@ -168,7 +168,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
   <div class="online"><h2 style="padding:6px 0">متصل الآن <span id="oncount"></span></h2><div id="onlist"></div></div>
  </aside>
  <section class="main">
-  <div class="top"><button class="ibtn menu" id="menu" aria-label="القائمة">☰</button><h1 id="rname"></h1><small id="rcount"></small></div>
+  <div class="top"><button class="ibtn menu" id="menu" aria-label="القائمة">☰</button><h1 id="rname"></h1><small id="rcount"></small><button class="ibtn hidden" id="leave" title="خروج من المجموعة" style="width:auto;padding:0 12px;font-size:13px">خروج</button></div>
   <div class="ann hidden" id="ann"><span id="anntxt"></span><button id="annx" aria-label="إخفاء">✕</button></div>
   <div class="pinbar hidden" id="pinbar"><span id="pintxt"></span></div>
   <div class="conn hidden" id="conn">الاتصال انقطع، بنحاول نرجع...</div>
@@ -193,7 +193,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
 const $=id=>document.getElementById(id);
 const COLORS=['#f5a524','#3ddc97','#6ec1ff','#ff8fab','#b69cff','#ffd166','#7ee0d3','#ff9f68'];
 const EMO=['😂','❤️','😍','🔥','👍','😅','🙏','😭','😎','🤣','💔','🎉','👀','😉','🥹','😡','💪','🤝','☕','⚽'];
-const ERR={invite:'كود التوثيق غلط، سيبه فاضي لو مش معاك',owner_code:'كود صاحب الموقع غلط أو اتستخدم قبل كده',username:'اسم المستخدم 3 إلى 20 حرف إنجليزي أو رقم أو _',nick:'الاسم قصير',password:'كلمة السر 6 حروف على الأقل',muted:'إنت مكتوم مؤقتاً من صاحب الموقع',closed:'التسجيل مقفول حالياً',banned:'الحساب ده موقوف',img:'الصورة كبيرة أو مش مدعومة',taken:'اسم المستخدم محجوز',bad:'اسم المستخدم أو كلمة السر غلط',slow:'استنى شوية وجرّب تاني'};
+const ERR={invite:'كود التوثيق غلط، سيبه فاضي لو مش معاك',owner_code:'كود صاحب الموقع غلط أو اتستخدم قبل كده',username:'اسم المستخدم 3 إلى 20 حرف إنجليزي أو رقم أو _',nick:'الاسم قصير',password:'كلمة السر 6 حروف على الأقل',secret:'الكلمة السرية من 4 حروف على الأقل',nogroup:'اسم المجموعة أو الكلمة السرية غلط',name:'الاسم قصير',muted:'إنت مكتوم مؤقتاً من صاحب الموقع',closed:'التسجيل مقفول حالياً',banned:'الحساب ده موقوف',img:'الصورة كبيرة أو مش مدعومة',taken:'اسم المستخدم محجوز',bad:'اسم المستخدم أو كلمة السر غلط',slow:'استنى شوية وجرّب تاني'};
 const TE={newbie:'',bronze:'🥉',silver:'🥈',gold:'🥇',diamond:'💎'};const tb=u=>(u.role==='owner'?'👑':'')+(TE[u.tier]||'')+(u.verified?'<span class="vf" title="موثّق">✓</span>':'');
 let me=null,rooms=[],cur=null,unread={},msgs=[],replyTo=null,es=null,online=[],typers={},signup=false,sel=null,loadingOld=false,noMore=false;
 async function api(p,o={}){const r=await fetch('/api'+p,{method:o.method||'GET',headers:o.body?{'Content-Type':'application/json'}:{},body:o.body?JSON.stringify(o.body):undefined,credentials:'same-origin'});let j={};try{j=await r.json()}catch{}if(!r.ok){const e=new Error(j.error||'x');e.code=j.error;e.status=r.status;throw e}return j}
@@ -222,15 +222,17 @@ async function boot(){
  const last=Number(localStorage.lmRoom);openRoom((rooms.find(r=>r.id===last)||rooms[0]).id);
  connect();
 }
-async function loadRooms(){const R=await api('/rooms');rooms=R.rooms.concat(R.dms.map(d=>({...d,dm:true})));rooms.forEach(r=>{if(r.unread)unread[r.id]=r.unread})}
+const ico=r=>r.dm?'💬 ':r.group?'🔒 ':'# ';
+async function loadRooms(){const R=await api('/rooms');rooms=R.rooms.concat((R.groups||[]).map(g=>({...g,group:true}))).concat(R.dms.map(d=>({...d,dm:true})));rooms.forEach(r=>{if(r.unread)unread[r.id]=r.unread})}
 function drawPin(){const p=cur&&cur.pin;$('pinbar').classList.toggle('hidden',!p);if(p)$('pintxt').innerHTML='📌 <b>'+esc(p.nick)+'</b> '+esc(p.body||'صورة')}
 let ann=null;function drawAnn(){const on=ann&&String(localStorage.lmAnn)!==String(ann.id);$('ann').classList.toggle('hidden',!on);if(on)$('anntxt').textContent='📢 '+ann.text}
 $('annx').onclick=()=>{localStorage.lmAnn=ann.id;drawAnn()};
-function drawRooms(){const one=r=>`<button class="room ${cur&&cur.id===r.id?'on':''}" data-id="${r.id}"><span class="n">${r.dm?'💬 ':'# '}${esc(r.name)}</span>${unread[r.id]?`<span class="badge">${unread[r.id]}</span>`:''}</button>`;
- const pr=rooms.filter(r=>r.dm);$('rooms').innerHTML='<h2 style="padding:8px 8px 4px">الغرف</h2>'+rooms.filter(r=>!r.dm).map(one).join('')+(pr.length?'<h2 style="padding:12px 8px 4px">رسائل خاصة</h2>'+pr.map(one).join(''):'')+'<button class="room" id="newroom" style="color:var(--accent)">＋ غرفة جديدة</button>';
+function drawRooms(){const one=r=>`<button class="room ${cur&&cur.id===r.id?'on':''}" data-id="${r.id}"><span class="n">${ico(r)}${esc(r.name)}</span>${unread[r.id]?`<span class="badge">${unread[r.id]}</span>`:''}</button>`;
+ const pr=rooms.filter(r=>r.dm),gr=rooms.filter(r=>r.group);$('rooms').innerHTML='<h2 style="padding:8px 8px 4px">الغرف</h2>'+rooms.filter(r=>!r.dm&&!r.group).map(one).join('')+(gr.length?'<h2 style="padding:12px 8px 4px">مجموعات خاصة</h2>'+gr.map(one).join(''):'')+(pr.length?'<h2 style="padding:12px 8px 4px">رسائل خاصة</h2>'+pr.map(one).join(''):'')+'<button class="room" id="newroom" style="color:var(--accent)">＋ غرفة جديدة</button><button class="room" id="newgroup" style="color:var(--accent)">🔒 مجموعة خاصة جديدة</button><button class="room" id="joingroup" style="color:var(--accent)">🔑 انضم لمجموعة بكلمة سر</button>';
  $('newroom').onclick=()=>{closeSide();$('modal').classList.remove('hidden');$('mname').value='';$('merr').textContent='';$('mname').focus()};
- $('rooms').querySelectorAll('.room').forEach(b=>b.onclick=()=>{openRoom(Number(b.dataset.id));closeSide()})}
-async function openRoom(id){cur=rooms.find(r=>r.id===id);localStorage.lmRoom=id;unread[id]=0;noMore=false;replyTo=null;$('replying').classList.add('hidden');$('rname').textContent=(cur.dm?'💬 ':'# ')+cur.name;drawRooms();drawTyping();drawPin();
+ $('newgroup').onclick=()=>{closeSide();groupSheet(true)};$('joingroup').onclick=()=>{closeSide();groupSheet(false)};
+ $('rooms').querySelectorAll('.room[data-id]').forEach(b=>b.onclick=()=>{openRoom(Number(b.dataset.id));closeSide()})}
+async function openRoom(id){cur=rooms.find(r=>r.id===id);localStorage.lmRoom=id;unread[id]=0;noMore=false;replyTo=null;$('replying').classList.add('hidden');$('rname').textContent=ico(cur)+cur.name;$('leave').classList.toggle('hidden',!cur.group);drawRooms();drawTyping();drawPin();
  $('list').innerHTML='<div class="empty">...</div>';msgs=await api(`/rooms/${id}/messages`);if(!cur||cur.id!==id)return;noMore=msgs.length<50;render(true);api(`/rooms/${id}/read`,{method:'POST'}).catch(()=>{})}
 function render(bottom){const l=$('list');const keep=l.scrollHeight-l.scrollTop;let h='',lastDay='';
  if(!msgs.length)h='<div class="empty">لسه مفيش رسايل. ابدأ إنت 👋</div>';
@@ -277,7 +279,7 @@ function connect(){if(es)es.close();es=new EventSource('/api/stream');
   else if(d.t==='react'){const m=msgs.find(x=>x.id===d.msg_id);if(m&&cur&&d.room_id===cur.id){m.reacts=d.reacts;const l=$('list');const near=l.scrollHeight-l.scrollTop-l.clientHeight<160;render(near)}}
   else if(d.t==='ann'){ann=d.ann;drawAnn()}
   else if(d.t==='pin'){const r=rooms.find(x=>x.id===d.room_id);if(r){r.pin=d.pin;if(cur&&cur.id===r.id)drawPin()}}
-  else if(d.t==='rooms'){const c=cur&&cur.id;loadRooms().then(()=>{if(!rooms.find(r=>r.id===c))openRoom(rooms[0].id);else{cur=rooms.find(r=>r.id===c);drawRooms();drawPin();$('rname').textContent=(cur.dm?'💬 ':'# ')+cur.name}})}
+  else if(d.t==='rooms'){const c=cur&&cur.id;loadRooms().then(()=>{if(!rooms.find(r=>r.id===c))openRoom(rooms[0].id);else{cur=rooms.find(r=>r.id===c);drawRooms();drawPin();$('rname').textContent=ico(cur)+cur.name}})}
   else if(d.t==='users'){if(!$('gm').classList.contains('hidden')&&sheetFn)sheetFn()}
   else if(d.t==='presence'){online=d.users;drawOnline()}
   else if(d.t==='typing'){if(cur&&d.room_id===cur.id&&d.id!==me.id){typers[d.id]={nick:d.nick,t:Date.now()};drawTyping()}}}}
@@ -319,6 +321,10 @@ lst.addEventListener('click',e=>{const b=e.target.closest('.bub');if(b&&b.datase
 if(matchMedia('(hover:hover)').matches){lst.addEventListener('mouseover',e=>{const b=e.target.closest('.bub');if(!b||e.target.closest('.acts'))return;clearTimeout(rxHide);if(rxFor!==Number(b.dataset.id))showBar(b)});lst.addEventListener('mouseout',e=>{if(e.target.closest('.bub'))rxHide=setTimeout(hideBar,350)})}
 lst.addEventListener('scroll',hideBar,{passive:true});
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#rbar')&&!e.target.closest('.bub'))hideBar()});
+// private groups
+function groupSheet(create){sheet(`<h3>${create?'🔒 مجموعة خاصة جديدة':'🔑 انضم لمجموعة'}</h3><p class="sub" style="font-size:13px;margin:0 0 8px">${create?'محدش يشوف المجموعة غير اللي معاه الكلمة السرية. ابعتها لأصحابك بنفسك.':'اكتب اسم المجموعة والكلمة السرية اللي صاحبك بعتهالك.'}</p><label>اسم المجموعة</label><input class="in" id="gn" maxlength="30" autocomplete="off"><label>الكلمة السرية</label><input class="in" id="gs2" maxlength="40" autocomplete="off" autocapitalize="none"><p class="err" id="ge"></p><button class="btn" id="gb" style="margin-top:6px">${create?'إنشاء':'انضمام'}</button>${closeX}`);
+ $('gb').onclick=async()=>{$('gb').disabled=true;$('ge').textContent='';try{const g=await api(create?'/groups':'/groups/join',{method:'POST',body:create?{name:$('gn').value,secret:$('gs2').value}:{name:$('gn').value,secret:$('gs2').value}});if(!rooms.find(x=>x.id===g.id))rooms.push({...g,group:true});$('gm').classList.add('hidden');openRoom(g.id)}catch(x){$('ge').textContent=ERR[x.code]||'حصل خطأ، جرّب تاني'}$('gb').disabled=false}}
+$('leave').onclick=async()=>{if(!cur||!cur.group||!confirm('تخرج من المجموعة؟ هتحتاج الكلمة السرية عشان ترجع.'))return;const id=cur.id;await api('/groups/'+id+'/leave',{method:'POST'}).catch(()=>{});rooms=rooms.filter(r=>r.id!==id);openRoom(rooms.find(x=>!x.dm&&!x.group).id)};
 // sheets
 let sheetFn=null;
 function sheet(html,fn){$('gs').innerHTML=html;sheetFn=fn||null;$('gm').classList.remove('hidden')}
@@ -362,7 +368,7 @@ async function showHub(){const f=async()=>{const s=await api('/admin/stats');con
  $('h-annb').onclick=()=>api('/admin/announce',{method:'POST',body:{text:$('h-ann').value}}).then(()=>{alert('اتنشر')}).catch(()=>alert('حصل خطأ'));
  $('h-rot').onclick=()=>{if(confirm('الكود القديم هيتوقف. نكمل؟'))api('/admin/invite',{method:'POST',body:{action:'rotate'}}).then(f)};
  $('h-cl').onclick=()=>api('/admin/invite',{method:'POST',body:{action:s.closed?'open':'close'}}).then(f)};f().catch(()=>{})}
-async function showRooms(){const f=async()=>{await loadRooms();const L=rooms.filter(r=>!r.dm);sheet('<h3>💬 الغرف</h3>'+L.map((r,i)=>`<div class="lb"><div class="nm"># ${esc(r.name)}</div><button class="sm" data-rn="${r.id}">تعديل الاسم</button>${i?`<button class="sm red" data-rd="${r.id}">حذف</button>`:''}</div>`).join('')+'<p class="sub" style="font-size:12px">الغرفة الأولى مش بتتحذف. حذف غرفة بيمسح رسايلها.</p><button class="sm" id="rb">⬅ رجوع</button>'+closeX,f);
+async function showRooms(){const f=async()=>{await loadRooms();const L=rooms.filter(r=>!r.dm&&!r.group);sheet('<h3>💬 الغرف</h3>'+L.map((r,i)=>`<div class="lb"><div class="nm"># ${esc(r.name)}</div><button class="sm" data-rn="${r.id}">تعديل الاسم</button>${i?`<button class="sm red" data-rd="${r.id}">حذف</button>`:''}</div>`).join('')+'<p class="sub" style="font-size:12px">الغرفة الأولى مش بتتحذف. حذف غرفة بيمسح رسايلها.</p><button class="sm" id="rb">⬅ رجوع</button>'+closeX,f);
  $('rb').onclick=showHub;$('gs').querySelectorAll('[data-rn]').forEach(b=>b.onclick=()=>{const n=prompt('الاسم الجديد');if(n)api('/admin/rooms/'+b.dataset.rn,{method:'POST',body:{name:n}}).then(f).catch(()=>alert('الاسم قصير'))});
  $('gs').querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>{if(confirm('تحذف الغرفة وكل رسايلها؟'))api('/admin/rooms/'+b.dataset.rd,{method:'DELETE'}).then(f).catch(()=>alert('ما اتحذفتش'))})};f().catch(()=>{})}
 async function showLog(){const L=await api('/admin/audit');sheet('<h3>📜 سجل الإدارة</h3>'+(L.length?L.map(a=>`<div class="lb" style="display:block"><b>${esc(a.action)}</b> <span class="sub" style="font-size:12px;margin:0">${esc(a.nick||'')} · ${tm(a.created_at)} ${dayOf(a.created_at)}</span><div style="font-size:13px;color:var(--mute)">${esc(a.detail||'')}</div></div>`).join(''):'<p class="sub">فاضي.</p>')+'<button class="sm" id="lb2">⬅ رجوع</button>'+closeX);$('lb2').onclick=showHub}
