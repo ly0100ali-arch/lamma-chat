@@ -286,6 +286,7 @@ app.post('/api/rooms/:id/read', auth, (req, res) => {
 app.post('/api/rooms/:id/messages', auth, (req, res) => {
   if (limited('ms' + req.user.id, 40, 60000)) return res.status(429).json({ error: 'slow' });
   const rid = Number(req.params.id); if (!canAccess(req.user.id, rid)) return res.status(404).json({ error: 'room' });
+  if (req.body.img && db.prepare("SELECT kind FROM lm_rooms WHERE id=?").get(rid).kind === 'room') return res.status(403).json({ error: 'noimg' });
   if (Number(db.prepare('SELECT muted_until m FROM lm_users WHERE id=?').get(req.user.id).m) > Date.now()) return res.status(403).json({ error: 'muted' });
   const body = String(req.body.body || '').replace(/\r/g, '').trim().slice(0, 1000);
   let img = req.body.img ? String(req.body.img) : null;

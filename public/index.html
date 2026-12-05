@@ -277,7 +277,7 @@ function drawRooms(){const one=r=>`<button class="room ${cur&&cur.id===r.id?'on'
  $('newroom').onclick=()=>{closeSide();$('modal').classList.remove('hidden');$('mform').scrollTop=0;$('mname').value='';$('merr').textContent='';$('mname').focus()};
  if($('newgroup'))$('newgroup').onclick=()=>{closeSide();groupSheet()};$('foldersbtn').onclick=()=>{closeSide();foldersSheet()};
  $('rooms').querySelectorAll('.room[data-id]').forEach(b=>b.onclick=()=>{openRoom(Number(b.dataset.id));closeSide()})}
-async function openRoom(id){cur=rooms.find(r=>r.id===id);localStorage.lmRoom=id;unread[id]=0;noMore=false;replyTo=null;$('replying').classList.add('hidden');$('rname').textContent=ico(cur)+cur.name;const isGrp=!!cur.group,isOwn=isGrp&&me.role==='owner';$('leave').classList.toggle('hidden',!isGrp||isOwn);$('gadm').classList.toggle('hidden',!isOwn);drawRooms();drawTyping();drawPin();
+async function openRoom(id){cur=rooms.find(r=>r.id===id);localStorage.lmRoom=id;unread[id]=0;noMore=false;replyTo=null;$('replying').classList.add('hidden');$('rname').textContent=ico(cur)+cur.name;const isGrp=!!cur.group,isOwn=isGrp&&me.role==='owner';if(!isGrp&&!cur.dm&&pendingImg){pendingImg=null;$('plusbtn').style.outline=''}$('leave').classList.toggle('hidden',!isGrp||isOwn);$('gadm').classList.toggle('hidden',!isOwn);drawRooms();drawTyping();drawPin();
  $('list').innerHTML='<div class="empty">...</div>';msgs=await api(`/rooms/${id}/messages`);if(!cur||cur.id!==id)return;noMore=msgs.length<50;render(true);api(`/rooms/${id}/read`,{method:'POST'}).catch(()=>{})}
 function render(bottom){const l=$('list');const keep=l.scrollHeight-l.scrollTop;let h='',lastDay='';
  if(!msgs.length)h='<div class="empty">لسه مفيش رسايل. ابدأ إنت 👋</div>';
@@ -305,8 +305,8 @@ let pendingImg=null;
 async function send(){const ta=$('msg');const body=ta.value.trim();const img=pendingImg;if(!body&&!img)return;pendingImg=null;$('plusbtn').style.outline='';ta.value='';grow();const rt=replyTo&&replyTo.id;replyTo=null;$('replying').classList.add('hidden');
  try{await api(`/rooms/${cur.id}/messages`,{method:'POST',body:{body,img,reply_to:rt}})}catch(x){ta.value=body;pendingImg=img;grow();alert(x.code==='slow'?'بتبعت بسرعة، استنى شوية':x.code==='img'?ERR.img:'الرسالة ما اتبعتتش، جرّب تاني')}}
 $('comp').onsubmit=e=>{e.preventDefault();send();$('msg').focus()};
-$('plusbtn').onclick=()=>{sheet(`<h3>المزيد</h3><button class="btn" id="pimg" style="margin-top:4px">🖼 صورة</button><button class="btn" id="pfmt" style="background:var(--panel2);color:var(--text);margin-top:8px">✍️ تنسيق الرسالة</button><button class="btn" id="pqk" style="background:var(--panel2);color:var(--text);margin-top:8px">⚡ ردود سريعة</button>${closeX}`);
- $('pimg').onclick=()=>{$('gm').classList.add('hidden');$('file').click()};
+$('plusbtn').onclick=()=>{const canImg=!cur||cur.group||cur.dm;sheet(`<h3>المزيد</h3>${canImg?'<button class="btn" id="pimg" style="margin-top:4px">🖼 صورة</button>':''}<button class="btn" id="pfmt" style="background:var(--panel2);color:var(--text);margin-top:8px">✍️ تنسيق الرسالة</button><button class="btn" id="pqk" style="background:var(--panel2);color:var(--text);margin-top:8px">⚡ ردود سريعة</button>${closeX}`);
+ if($('pimg'))$('pimg').onclick=()=>{$('gm').classList.add('hidden');$('file').click()};
  $('pfmt').onclick=()=>{$('gm').classList.add('hidden');$('fmtbar').classList.remove('hidden');$('msg').focus()};
  $('pqk').onclick=()=>quickSheet()};
 // saved quick replies: tap one to drop it in the box, save whatever is in the box now
