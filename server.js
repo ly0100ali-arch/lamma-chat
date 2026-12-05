@@ -141,33 +141,49 @@ app.post('/api/rooms', auth, (req, res) => {
   const r = db.prepare('INSERT INTO lm_rooms (name,created_by) VALUES (?,?)').run(name, req.user.id);
   const room = { id: Number(r.lastInsertRowid), name, unread: 0 }; broadcast({ t: 'room', room }); res.json(room);
 });
-// private groups: a name plus a secret word; only members can see or read them
-app.post('/api/groups', auth, (req, res) => {
+// private groups are admin-only: the owner creates one, and only he adds or removes members.
+// members who are not in a group never see it or the option to create one.
+app.post('/api/groups', auth, owner, (req, res) => {
   if (limited('gc' + req.user.id, 10, 3600000)) return res.status(429).json({ error: 'slow' });
-  const name = clean(req.body.name, 30), secret = String(req.body.secret || '').trim();
+  const name = clean(req.body.name, 30);
   if (name.length < 2) return res.status(422).json({ error: 'name' });
-  if (secret.length < 4 || secret.length > 40) return res.status(422).json({ error: 'secret' });
-  const r = db.prepare("INSERT INTO lm_rooms (name,kind,created_by,pass) VALUES (?,'group',?,?)").run(name, req.user.id, hash(secret));
+  const r = db.prepare("INSERT INTO lm_rooms (name,kind,created_by) VALUES (?,'group',?)").run(name, req.user.id);
   const id = Number(r.lastInsertRowid); db.prepare('INSERT INTO lm_members (room_id,user_id) VALUES (?,?)').run(id, req.user.id);
+  audit(req.user.id, 'إنشاء مجموعة خاصة', name);
   res.json({ id, name, group: true, unread: 0 });
 });
-app.post('/api/groups/join', auth, (req, res) => {
-  if (limited('gj' + req.user.id, 10, 600000)) return res.status(429).json({ error: 'slow' });
-  const name = clean(req.body.name, 30).toLowerCase(), secret = String(req.body.secret || '').trim();
-  const cand = db.prepare("SELECT id,name,pass FROM lm_rooms WHERE kind='group'").all().filter(g => g.name.toLowerCase() === name);
-  const g = cand.find(c => c.pass && check(secret, c.pass));
-  if (!g) return res.status(403).json({ error: 'nogroup' });
-  db.prepare('INSERT OR IGNORE INTO lm_members (room_id,user_id) VALUES (?,?)').run(g.id, req.user.id);
-  broadcastRoom(g.id, { t: 'members', room_id: g.id });
-  res.json({ id: g.id, name: g.name, group: true, unread: 0 });
+app.post('/api/groups/:id/members', auth, owner, (req, res) => {
+  const id = Number(req.params.id);
+  if (!db.prepare("SELECT 1 x FROM lm_rooms WHERE id=? AND kind='group'").get(id)) return res.status(404).json({ error: 'nf' });
+  const un = String(req.body.username || '').trim().replace(/^@/, '').toLowerCase();
+  if (!un) return res.status(422).json({ error: 'nouser' });
+  const u = db.prepare('SELECT id,nick FROM lm_users WHERE lower(username)=? AND banned=0').get(un);
+  if (!u) return res.status(422).json({ error: 'nouser' });
+  if (db.prepare('SELECT 1 x FROM lm_members WHERE room_id=? AND user_id=?').get(id, u.id)) return res.status(409).json({ error: 'already' });
+  db.prepare('INSERT INTO lm_members (room_id,user_id) VALUES (?,?)').run(id, u.id);
+  sendUser(u.id, { t: 'rooms' }); broadcastRoom(id, { t: 'members', room_id: id });
+  audit(req.user.id, 'إضافة عضو لمجموعة', u.nick + ' → ' + id);
+  res.json({ ok: true, id: u.id, nick: u.nick });
+});
+app.post('/api/groups/:id/members/remove', auth, owner, (req, res) => {
+  const id = Number(req.params.id), uid = Number(req.body.user_id);
+  if (!db.prepare("SELECT 1 x FROM lm_rooms WHERE id=? AND kind='group'").get(id)) return res.status(404).json({ error: 'nf' });
+  if (uid === req.user.id) return res.status(422).json({ error: 'self' });
+  const u = db.prepare('SELECT nick FROM lm_users WHERE id=?').get(uid);
+  db.prepare('DELETE FROM lm_members WHERE room_id=? AND user_id=?').run(id, uid);
+  sendUser(uid, { t: 'rooms' }); broadcastRoom(id, { t: 'members', room_id: id });
+  audit(req.user.id, 'إزالة عضو من مجموعة', (u ? u.nick : uid) + ' → ' + id);
+  res.json({ ok: true });
 });
 app.post('/api/groups/:id/leave', auth, (req, res) => {
-  const id = Number(req.params.id); if (!db.prepare("SELECT 1 x FROM lm_rooms WHERE id=? AND kind='group'").get(id)) return res.status(404).json({ error: 'nf' });
+  const id = Number(req.params.id); const g = db.prepare("SELECT created_by FROM lm_rooms WHERE id=? AND kind='group'").get(id);
+  if (!g) return res.status(404).json({ error: 'nf' });
+  if (g.created_by === req.user.id) return res.status(422).json({ error: 'ownerleave' });
   db.prepare('DELETE FROM lm_members WHERE room_id=? AND user_id=?').run(id, req.user.id); res.json({ ok: true });
 });
 app.get('/api/groups/:id/members', auth, (req, res) => {
   const id = Number(req.params.id); if (!canAccess(req.user.id, id)) return res.status(404).json({ error: 'nf' });
-  res.json(db.prepare('SELECT u.id,u.nick,u.color,u.role,u.verified FROM lm_members m JOIN lm_users u ON u.id=m.user_id WHERE m.room_id=? AND u.banned=0 ORDER BY m.created_at').all(id));
+  res.json(db.prepare('SELECT u.id,u.username,u.nick,u.color,u.role,u.verified FROM lm_members m JOIN lm_users u ON u.id=m.user_id WHERE m.room_id=? AND u.banned=0 ORDER BY m.created_at').all(id));
 });
 app.post('/api/dm', auth, (req, res) => {
   const other = Number(req.body.user_id), me = req.user.id;
@@ -381,6 +397,7 @@ app.post('/api/admin/rooms/:id/pin', auth, owner, (req, res) => {
 const clients = new Map();
 function send(r, o) { r.write('data: ' + JSON.stringify(o) + '\n\n'); }
 function broadcast(o) { for (const r of clients.keys()) send(r, o); }
+function sendUser(userId, o) { for (const [r, u] of clients) if (u.id === userId) send(r, o); }
 function broadcastRoom(roomId, o) {
   const dm = db.prepare('SELECT a,b FROM lm_dm WHERE room_id=?').get(roomId);
   const grp = !dm && db.prepare("SELECT 1 x FROM lm_rooms WHERE id=? AND kind='group'").get(roomId) ? new Set(db.prepare('SELECT user_id FROM lm_members WHERE room_id=?').all(roomId).map(x => x.user_id)) : null;
