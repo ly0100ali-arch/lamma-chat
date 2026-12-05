@@ -102,6 +102,12 @@ app.post('/api/password', auth, (req, res) => {
   db.prepare('UPDATE lm_users SET pass=? WHERE id=?').run(hash(pw), req.user.id);
   db.prepare('DELETE FROM lm_sessions WHERE user_id=? AND token!=?').run(req.user.id, req.cookies.lm); res.json({ ok: true });
 });
+app.post('/api/verify', auth, (req, res) => {
+  if (limited('vf' + req.user.id, 10, 3600000)) return res.status(429).json({ error: 'slow' });
+  const given = String(req.body.code || '').trim();
+  if (!given || !inviteCode() || !sameStr(given, inviteCode())) return res.status(403).json({ error: 'invite' });
+  db.prepare('UPDATE lm_users SET verified=1 WHERE id=?').run(req.user.id); broadcast({ t: 'users' }); res.json({ ok: true });
+});
 app.get('/api/users', auth, (req, res) => {
   const on = new Set([...clients.values()].map(u => u.id));
   res.json(db.prepare(`SELECT ${U_COLS} FROM lm_users WHERE banned=0 ORDER BY nick`).all().map(u => ({ ...pub(u), online: on.has(u.id) })));
