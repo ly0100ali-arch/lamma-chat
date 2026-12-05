@@ -273,7 +273,7 @@ function broadcastRoom(roomId, o) {
   const dm = db.prepare('SELECT a,b FROM lm_dm WHERE room_id=?').get(roomId);
   for (const [r, u] of clients) if (!dm || u.id === dm.a || u.id === dm.b) send(r, o);
 }
-function presence() { const m = new Map(); for (const u of clients.values()) m.set(u.id, { id: u.id, nick: u.nick, color: u.color }); return [...m.values()]; }
+function presence() { const m = new Map(); for (const u of clients.values()) m.set(u.id, { id: u.id, nick: u.nick, color: u.color, verified: !!u.verified }); return [...m.values()]; }
 app.get('/api/stream', auth, (req, res) => {
   res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
   res.flushHeaders(); res.write('retry: 2000\n\n');
