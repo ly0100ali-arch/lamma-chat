@@ -88,6 +88,11 @@ const SHOP = [
   { key: 's_bg_violet', tier: 3, kind: 'bg', value: 'violet', name: 'خلفية بنفسجي', price: 800 },
   { key: 's_th_rose', tier: 3, kind: 'theme', value: 'rose', name: 'ثيم وردي', price: 900 },
   { key: 's_fr_leg', tier: 4, kind: 'frame', value: 'legend', name: 'إطار أسطوري', price: 1200 },
+  { key: 's_fr_crown', tier: 2, kind: 'frame', value: 'crown', name: 'إطار التاج', price: 950 },
+  { key: 's_fr_laurel', tier: 2, kind: 'frame', value: 'laurel', name: 'إطار الغار', price: 800 },
+  { key: 's_fr_halo', tier: 3, kind: 'frame', value: 'halo', name: 'إطار الهالة', price: 1000 },
+  { key: 's_fr_wings', tier: 3, kind: 'frame', value: 'wings', name: 'إطار الأجنحة', price: 1100 },
+  { key: 's_fr_thorn', tier: 4, kind: 'frame', value: 'thorn', name: 'إطار الأشواك', price: 1300 },
   { key: 'd1', tier: 1, kind: 'deco', value: 'd1', name: 'زخرفة ❦', price: 200 },
   { key: 'd2', tier: 1, kind: 'deco', value: 'd2', name: 'زخرفة ✦', price: 250 },
   { key: 'd3', tier: 2, kind: 'deco', value: 'd3', name: 'زخرفة ❖', price: 300 },
@@ -252,6 +257,25 @@ app.get('/api/users', auth, (req, res) => {
 });
 
 // قائمة الأثرياء: ranked by coins GIVEN as gifts (not by balance), balance breaks ties
+// المحفوظة: رسالة بتحفظها لنفسك
+app.get('/api/saved', auth, (req, res) => {
+  const rows = db.prepare(`SELECT s.msg_id AS id, m.body AS body, m.created_at AS created_at, m.room_id AS room_id,
+    u.nick AS nick, r.name AS room FROM lm_saved s JOIN lm_msgs m ON m.id=s.msg_id
+    JOIN lm_users u ON u.id=m.user_id JOIN lm_rooms r ON r.id=m.room_id
+    WHERE s.user_id=? AND m.deleted=0 ORDER BY s.created_at DESC, s.msg_id DESC LIMIT 100`).all(req.user.id);
+  res.json({ items: rows });
+});
+app.post('/api/saved', auth, (req, res) => {
+  const id = Number(req.body.msg_id || 0);
+  const m = db.prepare('SELECT id, room_id FROM lm_msgs WHERE id=? AND deleted=0').get(id);
+  if (!m || !canAccess(req.user.id, m.room_id)) return res.status(404).json({ error: 'nf' });
+  db.prepare('INSERT OR IGNORE INTO lm_saved (user_id,msg_id) VALUES (?,?)').run(req.user.id, id);
+  res.json({ ok: true });
+});
+app.delete('/api/saved/:id', auth, (req, res) => {
+  db.prepare('DELETE FROM lm_saved WHERE user_id=? AND msg_id=?').run(req.user.id, Number(req.params.id));
+  res.json({ ok: true });
+});
 app.get('/api/rich', auth, (req, res) => {
   const rows = db.prepare(`SELECT u.id,u.nick,u.color,u.role,u.verified,u.cos,u.msg_count,u.active_days,u.bonus,
     COALESCE((SELECT SUM(-c.delta) FROM lm_coins c WHERE c.user_id=u.id AND c.delta<0 AND c.reason LIKE 'هدية لـ%'),0) spent,
