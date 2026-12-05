@@ -178,7 +178,7 @@ app.post('/api/dm', auth, (req, res) => {
   const o = db.prepare('SELECT id uid,nick name,color FROM lm_users WHERE id=?').get(other);
   res.json({ id: row.room_id, ...o, unread: 0 });
 });
-const MSG = 'SELECT m.id,m.room_id,m.user_id,m.body,m.img,m.reply_to,m.created_at,u.nick,u.color,u.role,u.msg_count,u.active_days,u.bonus,u.verified,r.body rbody,ru.nick rnick FROM lm_msgs m JOIN lm_users u ON u.id=m.user_id LEFT JOIN lm_msgs r ON r.id=m.reply_to LEFT JOIN lm_users ru ON ru.id=r.user_id';
+const MSG = 'SELECT m.id,m.room_id,m.user_id,m.body,m.img,m.reply_to,m.created_at,m.edited_at,m.deleted,u.nick,u.color,u.role,u.msg_count,u.active_days,u.bonus,u.verified,r.body rbody,ru.nick rnick FROM lm_msgs m JOIN lm_users u ON u.id=m.user_id LEFT JOIN lm_msgs r ON r.id=m.reply_to LEFT JOIN lm_users ru ON ru.id=r.user_id';
 const shape = m => { const t = tierOf(m); const { msg_count, active_days, bonus, ...rest } = m; return { ...rest, tier: t.tier, tier_name: t.tier_name }; };
 const REACTS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 function reactsFor(ids) {
@@ -191,7 +191,7 @@ function reactsFor(ids) {
 app.get('/api/rooms/:id/messages', auth, (req, res) => {
   const id = Number(req.params.id); if (!canAccess(req.user.id, id)) return res.status(404).json({ error: 'room' });
   const before = Number(req.query.before) || 1e12;
-  const list = db.prepare(MSG + ' WHERE m.room_id=? AND m.id<? ORDER BY m.id DESC LIMIT 50').all(id, before).reverse().map(shape); const rx = reactsFor(list.map(m => m.id)); res.json(list.map(m => ({ ...m, reacts: rx[m.id] || [] })));
+  const list = db.prepare(MSG + ' WHERE m.room_id=? AND m.id<? AND m.id NOT IN (SELECT msg_id FROM lm_hidden WHERE user_id=?) ORDER BY m.id DESC LIMIT 50').all(id, before, req.user.id).reverse().map(shape); const rx = reactsFor(list.map(m => m.id)); res.json(list.map(m => ({ ...m, reacts: rx[m.id] || [] })));
 });
 app.post('/api/rooms/:id/read', auth, (req, res) => {
   const id = Number(req.params.id); if (!canAccess(req.user.id, id)) return res.status(404).json({ error: 'room' });
@@ -214,11 +214,40 @@ app.post('/api/rooms/:id/messages', auth, (req, res) => {
   const m = { ...shape(db.prepare(MSG + ' WHERE m.id=?').get(Number(r.lastInsertRowid))), reacts: [] };
   broadcastRoom(rid, { t: 'msg', m }); res.json(m);
 });
+// edit your own message at any time
+app.post('/api/messages/:id/edit', auth, (req, res) => {
+  if (limited('ed' + req.user.id, 30, 60000)) return res.status(429).json({ error: 'slow' });
+  const m = db.prepare('SELECT * FROM lm_msgs WHERE id=?').get(Number(req.params.id));
+  if (!m || m.deleted || m.user_id !== req.user.id) return res.status(404).json({ error: 'nf' });
+  const body = String(req.body.body || '').replace(/\r/g, '').trim().slice(0, 1000);
+  if (!body) return res.status(422).json({ error: 'empty' });
+  db.prepare("UPDATE lm_msgs SET body=?, edited_at=datetime('now') WHERE id=?").run(body, m.id);
+  const row = shape(db.prepare(MSG + ' WHERE m.id=?').get(m.id));
+  broadcastRoom(m.room_id, { t: 'edit', room_id: m.room_id, id: m.id, body, edited_at: row.edited_at });
+  res.json(row);
+});
+// unsend your own message within 15 minutes, otherwise hide it from your own view
 app.delete('/api/messages/:id', auth, (req, res) => {
   const m = db.prepare('SELECT * FROM lm_msgs WHERE id=?').get(Number(req.params.id));
-  if (!m || (m.user_id !== req.user.id && req.user.role !== 'owner')) return res.status(404).json({ error: 'nf' });
-  if (m.user_id !== req.user.id) audit(req.user.id, 'حذف رسالة', 'رقم ' + m.id + ' في الغرفة ' + m.room_id);
-  db.prepare('UPDATE lm_rooms SET pinned=NULL WHERE pinned=?').run(m.id); db.prepare('DELETE FROM lm_reacts WHERE msg_id=?').run(m.id); db.prepare('DELETE FROM lm_msgs WHERE id=?').run(m.id); broadcastRoom(m.room_id, { t: 'del', id: m.id, room_id: m.room_id }); res.json({ ok: true });
+  if (!m || !canAccess(req.user.id, m.room_id)) return res.status(404).json({ error: 'nf' });
+  if (m.user_id !== req.user.id) {
+    if (req.user.role !== 'owner') return res.status(404).json({ error: 'nf' });
+    audit(req.user.id, 'حذف رسالة', 'رقم ' + m.id + ' في الغرفة ' + m.room_id);
+    db.prepare('UPDATE lm_rooms SET pinned=NULL WHERE pinned=?').run(m.id); db.prepare('DELETE FROM lm_reacts WHERE msg_id=?').run(m.id); db.prepare('DELETE FROM lm_msgs WHERE id=?').run(m.id);
+    broadcastRoom(m.room_id, { t: 'del', id: m.id, room_id: m.room_id }); return res.json({ ok: true });
+  }
+  const age = Date.now() - Date.parse(String(m.created_at).replace(' ', 'T') + 'Z');
+  if (!m.deleted && age > 15 * 60000) return res.status(403).json({ error: 'late' });
+  db.prepare("UPDATE lm_msgs SET deleted=1,body='',img=NULL,edited_at=NULL WHERE id=?").run(m.id);
+  db.prepare('DELETE FROM lm_reacts WHERE msg_id=?').run(m.id);
+  db.prepare('UPDATE lm_rooms SET pinned=NULL WHERE pinned=?').run(m.id);
+  broadcastRoom(m.room_id, { t: 'del', id: m.id, room_id: m.room_id, soft: true }); res.json({ ok: true, soft: true });
+});
+app.post('/api/messages/:id/hide', auth, (req, res) => {
+  const m = db.prepare('SELECT id,room_id FROM lm_msgs WHERE id=?').get(Number(req.params.id));
+  if (!m || !canAccess(req.user.id, m.room_id)) return res.status(404).json({ error: 'nf' });
+  db.prepare('INSERT OR IGNORE INTO lm_hidden (msg_id,user_id) VALUES (?,?)').run(m.id, req.user.id);
+  res.json({ ok: true });
 });
 app.post('/api/messages/:id/react', auth, (req, res) => {
   if (limited('rx' + req.user.id, 90, 60000)) return res.status(429).json({ error: 'slow' });

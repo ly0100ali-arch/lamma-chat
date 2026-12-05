@@ -33,9 +33,12 @@ for (const q of [
   "ALTER TABLE lm_users ADD COLUMN verified INTEGER NOT NULL DEFAULT 0",
   "ALTER TABLE lm_users ADD COLUMN bio TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE lm_users ADD COLUMN status TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE lm_msgs ADD COLUMN edited_at TEXT",
+  "ALTER TABLE lm_msgs ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0",
 ]) { try { db.exec(q); } catch (e) {} }
 db.exec(`
 CREATE TABLE IF NOT EXISTS lm_reacts (msg_id INTEGER NOT NULL, user_id INTEGER NOT NULL, emoji TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY(msg_id, user_id));
+CREATE TABLE IF NOT EXISTS lm_hidden (msg_id INTEGER NOT NULL, user_id INTEGER NOT NULL, PRIMARY KEY(msg_id, user_id));
 CREATE TABLE IF NOT EXISTS lm_members (room_id INTEGER NOT NULL, user_id INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY(room_id, user_id));
 CREATE TABLE IF NOT EXISTS lm_settings (k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS lm_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, admin INTEGER, action TEXT NOT NULL, detail TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
