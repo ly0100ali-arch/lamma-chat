@@ -193,6 +193,27 @@ app.get('/api/rooms/:id/messages', auth, (req, res) => {
   const before = Number(req.query.before) || 1e12;
   const list = db.prepare(MSG + ' WHERE m.room_id=? AND m.id<? AND m.id NOT IN (SELECT msg_id FROM lm_hidden WHERE user_id=?) ORDER BY m.id DESC LIMIT 50').all(id, before, req.user.id).reverse().map(shape); const rx = reactsFor(list.map(m => m.id)); res.json(list.map(m => ({ ...m, reacts: rx[m.id] || [] })));
 });
+// search across people, rooms/groups the user can see, and messages they can read
+app.get('/api/search', auth, (req, res) => {
+  if (limited('sr' + req.user.id, 40, 60000)) return res.status(429).json({ error: 'slow' });
+  const q = String(req.query.q || '').trim().slice(0, 60);
+  if (q.length < 2) return res.json({ people: [], rooms: [], msgs: [] });
+  const like = '%' + q.replace(/[%_]/g, m => '\\' + m) + '%';
+  const on = new Set([...clients.values()].map(u => u.id));
+  const people = db.prepare(`SELECT ${U_COLS} FROM lm_users WHERE banned=0 AND (nick LIKE ? ESCAPE '\\' OR username LIKE ? ESCAPE '\\') ORDER BY nick LIMIT 10`).all(like, like)
+    .map(u => ({ ...pub(u), username: u.username, online: on.has(u.id) }));
+  const myRooms = db.prepare("SELECT id,name,kind FROM lm_rooms WHERE kind='room' OR (kind='group' AND id IN (SELECT room_id FROM lm_members WHERE user_id=?))").all(req.user.id);
+  const rooms = myRooms.filter(r => r.name.toLowerCase().includes(q.toLowerCase())).slice(0, 10).map(r => ({ id: r.id, name: r.name, group: r.kind === 'group' }));
+  const ids = myRooms.map(r => r.id);
+  let msgs = [];
+  if (ids.length) {
+    msgs = db.prepare(`SELECT m.id,m.room_id,m.body,m.created_at,u.nick,r.name room FROM lm_msgs m JOIN lm_users u ON u.id=m.user_id JOIN lm_rooms r ON r.id=m.room_id
+      WHERE m.room_id IN (${ids.map(() => '?').join(',')}) AND m.deleted=0 AND m.body LIKE ? ESCAPE '\\'
+      AND m.id NOT IN (SELECT msg_id FROM lm_hidden WHERE user_id=?) ORDER BY m.id DESC LIMIT 20`).all(...ids, like, req.user.id)
+      .map(m => ({ id: m.id, room_id: m.room_id, room: m.room, nick: m.nick, created_at: m.created_at, body: m.body.slice(0, 160) }));
+  }
+  res.json({ people, rooms, msgs });
+});
 app.post('/api/rooms/:id/read', auth, (req, res) => {
   const id = Number(req.params.id); if (!canAccess(req.user.id, id)) return res.status(404).json({ error: 'room' });
   const last = db.prepare('SELECT COALESCE(MAX(id),0) m FROM lm_msgs WHERE room_id=?').get(id).m;

@@ -59,8 +59,10 @@ button{cursor:pointer}
 .rx b{font-size:12px;margin-inline-start:3px;font-weight:600}
 #list .bub{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .txt.del{opacity:.6;font-style:italic}
+.bub.hl{outline:2px solid var(--accent);outline-offset:2px}
 .txt code{background:var(--panel2);border-radius:6px;padding:1px 5px;font-family:ui-monospace,Menlo,monospace;font-size:.92em}
 .txt s{opacity:.75}
+.sbox{padding:4px 10px 8px}.sbox .in{margin:0;padding:8px 10px;font-size:14px}
 .fmt{display:flex;gap:6px;padding:6px 10px 0}.fmt button{background:var(--panel2);border:0;border-radius:9px;padding:5px 10px;font-size:13px}
 #rbar{position:fixed;z-index:30;display:flex;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:4px 6px;box-shadow:0 8px 28px rgba(0,0,0,.45)}
 #rbar button{background:none;border:0;font-size:26px;padding:2px 5px;border-radius:50%;transition:transform .12s}
@@ -169,6 +171,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
   <div class="brand" dir="ltr"><i>W</i><b>WAVIO</b></div>
   <div class="me"><div class="av s" id="meav"></div><div class="nm" id="menm"></div></div>
   <div class="tools"><button id="b-lb">🏆 المتصدرين</button><button id="b-mem">👥 الأعضاء</button><button id="b-me">⚙️ حسابي</button></div>
+  <div class="sbox"><input class="in" id="sq" placeholder="بحث في الأشخاص والغرف والرسائل" autocomplete="off"></div>
   <div class="rooms" id="rooms"></div>
   <div class="online"><h2 style="padding:6px 0">متصل الآن <span id="oncount"></span></h2><div id="onlist"></div></div>
  </aside>
@@ -362,6 +365,19 @@ function editSheet(m){sheet(`<h3>تعديل الرسالة</h3><textarea class="
  $('eb').onclick=async()=>{try{const r=await api('/messages/'+m.id+'/edit',{method:'POST',body:{body:$('etx').value}});const x=msgs.find(y=>y.id===m.id);if(x){x.body=r.body;x.edited_at=r.edited_at}$('gm').classList.add('hidden');render(false)}catch(err){$('ete').textContent=err.code==='empty'?'الرسالة فاضية':'ما اتحفظتش، جرّب تاني'}};
  $('etx').focus()}
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#rbar')&&!e.target.closest('.bub'))hideBar()});
+// search
+let srchT=null;
+$('sq').oninput=()=>{clearTimeout(srchT);const q=$('sq').value.trim();if(q.length<2)return;srchT=setTimeout(()=>runSearch(q),280)};
+$('sq').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const q=$('sq').value.trim();if(q.length>=2)runSearch(q)}};
+async function runSearch(q){let R;try{R=await api('/search?q='+encodeURIComponent(q))}catch{return}
+ closeSide();
+ const P=R.people.length?'<div class="sec">أشخاص</div>'+R.people.map(u=>`<div class="lb" data-p="${u.id}">${av(u,'av s')}<div class="nm">${esc(u.nick)} <span class="tb">${tb(u)}</span><div style="font-size:12px;color:var(--mute)">@${esc(u.username)}</div></div></div>`).join(''):'';
+ const G=R.rooms.length?'<div class="sec">غرف ومجموعات</div>'+R.rooms.map(r=>`<div class="lb" data-r="${r.id}">${r.group?'🔒 ':'# '}<div class="nm">${esc(r.name)}</div></div>`).join(''):'';
+ const M=R.msgs.length?'<div class="sec">رسائل</div>'+R.msgs.map(m=>`<div class="lb" data-m="${m.room_id}" data-mid="${m.id}"><div class="nm"><div style="font-size:12px;color:var(--mute)">${esc(m.nick)} · ${esc(m.room)}</div>${esc(m.body)}</div></div>`).join(''):'';
+ sheet(`<h3>🔍 نتائج "${esc(q)}"</h3>${(P+G+M)?P+G+M:'<p class="sub">مفيش نتائج.</p>'}${closeX}`);
+ $('gs').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{$('gm').classList.add('hidden');openProfile(Number(b.dataset.p))});
+ $('gs').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{$('gm').classList.add('hidden');openRoom(Number(b.dataset.r))});
+ $('gs').querySelectorAll('[data-m]').forEach(b=>b.onclick=async()=>{$('gm').classList.add('hidden');await openRoom(Number(b.dataset.m));const t=$('list').querySelector(`.bub[data-id="${b.dataset.mid}"]`);if(t){t.scrollIntoView({block:'center'});t.classList.add('hl');setTimeout(()=>t.classList.remove('hl'),1800)}})}
 // private groups
 function groupSheet(create){sheet(`<h3>${create?'🔒 مجموعة خاصة جديدة':'🔑 انضم لمجموعة'}</h3><p class="sub" style="font-size:13px;margin:0 0 8px">${create?'محدش يشوف المجموعة غير اللي معاه الكلمة السرية. ابعتها لأصحابك بنفسك.':'اكتب اسم المجموعة والكلمة السرية اللي صاحبك بعتهالك.'}</p><label>اسم المجموعة</label><input class="in" id="gn" maxlength="30" autocomplete="off"><label>الكلمة السرية</label><input class="in" id="gs2" maxlength="40" autocomplete="off" autocapitalize="none"><p class="err" id="ge"></p><button class="btn" id="gb" style="margin-top:6px">${create?'إنشاء':'انضمام'}</button>${closeX}`);
  $('gb').onclick=async()=>{$('gb').disabled=true;$('ge').textContent='';try{const g=await api(create?'/groups':'/groups/join',{method:'POST',body:create?{name:$('gn').value,secret:$('gs2').value}:{name:$('gn').value,secret:$('gs2').value}});if(!rooms.find(x=>x.id===g.id))rooms.push({...g,group:true});$('gm').classList.add('hidden');openRoom(g.id)}catch(x){$('ge').textContent=ERR[x.code]||'حصل خطأ، جرّب تاني'}$('gb').disabled=false}}
