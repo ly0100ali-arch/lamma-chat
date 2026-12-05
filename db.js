@@ -34,6 +34,7 @@ for (const q of [
   "ALTER TABLE lm_users ADD COLUMN status TEXT NOT NULL DEFAULT ''",
 ]) { try { db.exec(q); } catch (e) {} }
 db.exec(`
+CREATE TABLE IF NOT EXISTS lm_reacts (msg_id INTEGER NOT NULL, user_id INTEGER NOT NULL, emoji TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY(msg_id, user_id));
 CREATE TABLE IF NOT EXISTS lm_settings (k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS lm_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, admin INTEGER, action TEXT NOT NULL, detail TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')));
 CREATE TABLE IF NOT EXISTS lm_dm (room_id INTEGER PRIMARY KEY, a INTEGER NOT NULL, b INTEGER NOT NULL, UNIQUE(a,b));

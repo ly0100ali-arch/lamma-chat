@@ -150,10 +150,18 @@ app.post('/api/dm', auth, (req, res) => {
 });
 const MSG = 'SELECT m.id,m.room_id,m.user_id,m.body,m.img,m.reply_to,m.created_at,u.nick,u.color,u.role,u.msg_count,u.active_days,u.bonus,u.verified,r.body rbody,ru.nick rnick FROM lm_msgs m JOIN lm_users u ON u.id=m.user_id LEFT JOIN lm_msgs r ON r.id=m.reply_to LEFT JOIN lm_users ru ON ru.id=r.user_id';
 const shape = m => { const t = tierOf(m); const { msg_count, active_days, bonus, ...rest } = m; return { ...rest, tier: t.tier, tier_name: t.tier_name }; };
+const REACTS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+function reactsFor(ids) {
+  const out = {}; if (!ids.length) return out;
+  const rows = db.prepare(`SELECT msg_id,emoji,user_id FROM lm_reacts WHERE msg_id IN (${ids.map(() => '?').join(',')}) ORDER BY created_at`).all(...ids);
+  for (const r of rows) { const m = out[r.msg_id] || (out[r.msg_id] = {}); (m[r.emoji] || (m[r.emoji] = [])).push(r.user_id); }
+  for (const k of Object.keys(out)) out[k] = Object.entries(out[k]).map(([e, u]) => ({ e, u }));
+  return out;
+}
 app.get('/api/rooms/:id/messages', auth, (req, res) => {
   const id = Number(req.params.id); if (!canAccess(req.user.id, id)) return res.status(404).json({ error: 'room' });
   const before = Number(req.query.before) || 1e12;
-  res.json(db.prepare(MSG + ' WHERE m.room_id=? AND m.id<? ORDER BY m.id DESC LIMIT 50').all(id, before).reverse().map(shape));
+  const list = db.prepare(MSG + ' WHERE m.room_id=? AND m.id<? ORDER BY m.id DESC LIMIT 50').all(id, before).reverse().map(shape); const rx = reactsFor(list.map(m => m.id)); res.json(list.map(m => ({ ...m, reacts: rx[m.id] || [] })));
 });
 app.post('/api/rooms/:id/read', auth, (req, res) => {
   const id = Number(req.params.id); if (!canAccess(req.user.id, id)) return res.status(404).json({ error: 'room' });
@@ -173,14 +181,25 @@ app.post('/api/rooms/:id/messages', auth, (req, res) => {
   if (reply && !db.prepare('SELECT 1 x FROM lm_msgs WHERE id=? AND room_id=?').get(reply, rid)) reply = null;
   const r = db.prepare('INSERT INTO lm_msgs (room_id,user_id,body,img,reply_to) VALUES (?,?,?,?,?)').run(rid, req.user.id, body, img, reply);
   db.prepare('UPDATE lm_users SET msg_count=msg_count+1 WHERE id=?').run(req.user.id); touchDay(req.user);
-  const m = shape(db.prepare(MSG + ' WHERE m.id=?').get(Number(r.lastInsertRowid)));
+  const m = { ...shape(db.prepare(MSG + ' WHERE m.id=?').get(Number(r.lastInsertRowid))), reacts: [] };
   broadcastRoom(rid, { t: 'msg', m }); res.json(m);
 });
 app.delete('/api/messages/:id', auth, (req, res) => {
   const m = db.prepare('SELECT * FROM lm_msgs WHERE id=?').get(Number(req.params.id));
   if (!m || (m.user_id !== req.user.id && req.user.role !== 'owner')) return res.status(404).json({ error: 'nf' });
   if (m.user_id !== req.user.id) audit(req.user.id, 'حذف رسالة', 'رقم ' + m.id + ' في الغرفة ' + m.room_id);
-  db.prepare('UPDATE lm_rooms SET pinned=NULL WHERE pinned=?').run(m.id); db.prepare('DELETE FROM lm_msgs WHERE id=?').run(m.id); broadcastRoom(m.room_id, { t: 'del', id: m.id, room_id: m.room_id }); res.json({ ok: true });
+  db.prepare('UPDATE lm_rooms SET pinned=NULL WHERE pinned=?').run(m.id); db.prepare('DELETE FROM lm_reacts WHERE msg_id=?').run(m.id); db.prepare('DELETE FROM lm_msgs WHERE id=?').run(m.id); broadcastRoom(m.room_id, { t: 'del', id: m.id, room_id: m.room_id }); res.json({ ok: true });
+});
+app.post('/api/messages/:id/react', auth, (req, res) => {
+  if (limited('rx' + req.user.id, 90, 60000)) return res.status(429).json({ error: 'slow' });
+  const e = String(req.body.emoji || ''); if (!REACTS.includes(e)) return res.status(422).json({ error: 'emoji' });
+  const m = db.prepare('SELECT id,room_id FROM lm_msgs WHERE id=?').get(Number(req.params.id));
+  if (!m || !canAccess(req.user.id, m.room_id)) return res.status(404).json({ error: 'nf' });
+  const cur = db.prepare('SELECT emoji FROM lm_reacts WHERE msg_id=? AND user_id=?').get(m.id, req.user.id);
+  if (cur && cur.emoji === e) db.prepare('DELETE FROM lm_reacts WHERE msg_id=? AND user_id=?').run(m.id, req.user.id);
+  else db.prepare('INSERT INTO lm_reacts (msg_id,user_id,emoji) VALUES (?,?,?) ON CONFLICT(msg_id,user_id) DO UPDATE SET emoji=excluded.emoji, created_at=datetime(\'now\')').run(m.id, req.user.id, e);
+  const reacts = reactsFor([m.id])[m.id] || [];
+  broadcastRoom(m.room_id, { t: 'react', room_id: m.room_id, msg_id: m.id, reacts }); res.json({ ok: true, reacts });
 });
 app.post('/api/messages/:id/report', auth, (req, res) => {
   if (limited('rp' + req.user.id, 10, 3600000)) return res.status(429).json({ error: 'slow' });

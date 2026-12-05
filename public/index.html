@@ -52,6 +52,15 @@ button{cursor:pointer}
 .stat{background:var(--bg);border-radius:12px;padding:8px 4px;text-align:center}.stat b{display:block;font-size:20px;color:var(--accent)}.stat small{color:var(--mute);font-size:11px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.grid2 .sm{padding:10px 6px}
 .brand{display:flex;align-items:center;gap:8px;padding:12px 16px 4px;padding-top:max(12px,env(safe-area-inset-top))}.brand i{width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,#ffcf5c,#f5a524 60%,#d98a00);color:#1a1204;display:grid;place-items:center;font-style:normal;font-weight:800}.brand b{font-size:18px;letter-spacing:1.5px}
+.bub{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}.bub .txt{-webkit-user-select:text;user-select:text}
+.rxs{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.rx{background:rgba(255,255,255,.1);border:1px solid transparent;border-radius:99px;padding:1px 8px;font-size:14px;line-height:1.5}
+.rx.mine{border-color:var(--accent);background:rgba(245,165,36,.18)}
+.rx b{font-size:12px;margin-inline-start:3px;font-weight:600}
+#rbar{position:fixed;z-index:30;display:flex;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:4px 6px;box-shadow:0 8px 28px rgba(0,0,0,.45)}
+#rbar button{background:none;border:0;font-size:26px;padding:2px 5px;border-radius:50%;transition:transform .12s}
+#rbar button:hover,#rbar button:active{transform:scale(1.3)}
+#rbar button.on{background:rgba(245,165,36,.25)}
 /* auth */
 .auth{height:100%;overflow:auto;display:flex;align-items:center;justify-content:center;padding:20px}
 .card{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:26px 22px}
@@ -176,6 +185,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
  </section>
 </div>
 
+<div id="rbar" class="hidden"></div>
 <div id="gm" class="modal hidden"><div class="sheet big" id="gs"></div></div>
 <div id="modal" class="modal hidden"><form class="sheet" id="mform"><h3>غرفة جديدة</h3><input class="in" id="mname" maxlength="30" placeholder="اسم الغرفة" autocomplete="off"><p class="err" id="merr"></p><button class="btn" style="margin-top:6px">إنشاء</button><button class="link" type="button" id="mcancel">إلغاء</button></form></div>
 
@@ -226,9 +236,10 @@ function render(bottom){const l=$('list');const keep=l.scrollHeight-l.scrollTop;
  if(!msgs.length)h='<div class="empty">لسه مفيش رسايل. ابدأ إنت 👋</div>';
  for(const m of msgs){const d=dayOf(m.created_at);if(d!==lastDay){h+=`<div class="day">${d}</div>`;lastDay=d}
   const mine=m.user_id===me.id;
-  h+=`<div class="row ${mine?'mine':''}" data-id="${m.id}">${mine?'':av(m)}<div class="bub" data-id="${m.id}">${mine?'':`<div class="who" data-u="${m.user_id}" style="color:${COLORS[m.color%8]}">${esc(m.nick)}<span class="tb">${tb(m)}</span></div>`}${m.reply_to?`<div class="rp"><b>${esc(m.rnick||'')}</b> ${esc((m.rbody||'رسالة محذوفة').slice(0,60))}</div>`:''}${m.img?`<img class="pic" loading="lazy" src="${m.img}" alt="صورة">`:''}${m.body?`<div class="txt">${linkify(m.body)}</div>`:''}<div class="meta">${tm(m.created_at)}</div><div class="acts"><button data-a="r">رد</button>${mine||me.role==='owner'?'<button data-a="d">حذف</button>':''}${mine?'':'<button data-a="p">إبلاغ</button>'}${me.role==='owner'&&!cur.dm?'<button data-a="pin">📌 تثبيت</button>':''}${me.role==='owner'&&!mine?'<button data-a="ban">🚫 حظر</button>':''}</div></div></div>`}
+  h+=`<div class="row ${mine?'mine':''}" data-id="${m.id}">${mine?'':av(m)}<div class="bub" data-id="${m.id}">${mine?'':`<div class="who" data-u="${m.user_id}" style="color:${COLORS[m.color%8]}">${esc(m.nick)}<span class="tb">${tb(m)}</span></div>`}${m.reply_to?`<div class="rp"><b>${esc(m.rnick||'')}</b> ${esc((m.rbody||'رسالة محذوفة').slice(0,60))}</div>`:''}${m.img?`<img class="pic" loading="lazy" src="${m.img}" alt="صورة">`:''}${m.body?`<div class="txt">${linkify(m.body)}</div>`:''}${(m.reacts&&m.reacts.length)?`<div class="rxs">${m.reacts.map(x=>`<button type="button" class="rx ${x.u.includes(me.id)?'mine':''}" data-rx="${x.e}">${x.e}<b>${x.u.length}</b></button>`).join('')}</div>`:''}<div class="meta">${tm(m.created_at)}</div><div class="acts"><button data-a="r">رد</button>${mine||me.role==='owner'?'<button data-a="d">حذف</button>':''}${mine?'':'<button data-a="p">إبلاغ</button>'}${me.role==='owner'&&!cur.dm?'<button data-a="pin">📌 تثبيت</button>':''}${me.role==='owner'&&!mine?'<button data-a="ban">🚫 حظر</button>':''}</div></div></div>`}
  l.innerHTML=h;if(bottom)l.scrollTop=l.scrollHeight;else l.scrollTop=l.scrollHeight-keep}
-$('list').onclick=async e=>{const b=e.target.closest('button[data-a]');const bub=e.target.closest('.bub');
+$('list').onclick=async e=>{const chip=e.target.closest('.rx');if(chip){const bub=chip.closest('.bub');return react(Number(bub.dataset.id),chip.dataset.rx)}
+ const b=e.target.closest('button[data-a]');const bub=e.target.closest('.bub');
  if(b){const id=Number(bub.dataset.id);const m=msgs.find(x=>x.id===id);if(b.dataset.a==='r'){replyTo=m;$('rptxt').textContent='رد على '+m.nick+': '+m.body.slice(0,60);$('replying').classList.remove('hidden');$('msg').focus()}
   else if(b.dataset.a==='ban'){if(confirm('تحظر '+m.nick+'؟'))api('/users/'+m.user_id+'/ban',{method:'POST',body:{ban:true}}).then(()=>alert('اتحظر')).catch(()=>alert('ما اتحظرش'))}
   else if(b.dataset.a==='pin'){api('/admin/rooms/'+cur.id+'/pin',{method:'POST',body:{msg_id:id}}).catch(()=>alert('ما اتثبتتش'))}
@@ -263,6 +274,7 @@ function connect(){if(es)es.close();es=new EventSource('/api/stream');
    if(m.user_id!==me.id&&(document.hidden||(cur&&m.room_id!==cur.id))){notify(m);}}
   else if(d.t==='del'){msgs=msgs.filter(x=>x.id!==d.id);if(cur&&d.room_id===cur.id)render(false)}
   else if(d.t==='room'){if(!rooms.find(r=>r.id===d.room.id)){rooms.push(d.room);drawRooms()}}
+  else if(d.t==='react'){const m=msgs.find(x=>x.id===d.msg_id);if(m&&cur&&d.room_id===cur.id){m.reacts=d.reacts;const l=$('list');const near=l.scrollHeight-l.scrollTop-l.clientHeight<160;render(near)}}
   else if(d.t==='ann'){ann=d.ann;drawAnn()}
   else if(d.t==='pin'){const r=rooms.find(x=>x.id===d.room_id);if(r){r.pin=d.pin;if(cur&&cur.id===r.id)drawPin()}}
   else if(d.t==='rooms'){const c=cur&&cur.id;loadRooms().then(()=>{if(!rooms.find(r=>r.id===c))openRoom(rooms[0].id);else{cur=rooms.find(r=>r.id===c);drawRooms();drawPin();$('rname').textContent=(cur.dm?'💬 ':'# ')+cur.name}})}
@@ -290,6 +302,23 @@ async function openProfile(id){if(id===me.id)return showMe();let u;try{u=await a
  <div class="sub" style="font-size:13px;margin:0">انضم ${j}</div>
  <button class="btn" id="pdm">💬 رسالة خاصة</button>${closeX}`);
  $('pdm').onclick=async()=>{const r=await api('/dm',{method:'POST',body:{user_id:id}});if(!rooms.find(x=>x.id===r.id))rooms.push({...r,dm:true});$('gm').classList.add('hidden');openRoom(r.id)}}
+// reactions: long-press (touch) or hover (mouse) opens the emoji bar
+const RX=['👍','❤️','😂','😮','😢','🙏'];let rxFor=null,rxTimer=null,rxHide=null;
+function react(id,e){hideBar();api('/messages/'+id+'/react',{method:'POST',body:{emoji:e}}).then(r=>{const m=msgs.find(x=>x.id===id);if(m){m.reacts=r.reacts;render(false)}}).catch(x=>{if(x.code==='slow')alert('استنى شوية')})}
+function showBar(bub){clearTimeout(rxHide);const id=Number(bub.dataset.id);const m=msgs.find(x=>x.id===id);if(!m)return;rxFor=id;
+ const mine=(m.reacts||[]).find(x=>x.u.includes(me.id));const bar=$('rbar');bar.innerHTML=RX.map(e=>`<button type="button" data-e="${e}" class="${mine&&mine.e===e?'on':''}">${e}</button>`).join('');bar.classList.remove('hidden');
+ const r=bub.getBoundingClientRect(),w=bar.offsetWidth;let top=r.top-52;if(top<60)top=r.bottom+6;let left=r.left+r.width/2-w/2;left=Math.max(8,Math.min(innerWidth-w-8,left));bar.style.top=top+'px';bar.style.left=left+'px'}
+function hideBar(){$('rbar').classList.add('hidden');rxFor=null}
+$('rbar').onclick=e=>{const b=e.target.closest('button[data-e]');if(b&&rxFor)react(rxFor,b.dataset.e)};
+$('rbar').onmouseenter=()=>clearTimeout(rxHide);$('rbar').onmouseleave=()=>{rxHide=setTimeout(hideBar,250)};
+const lst=$('list');
+lst.addEventListener('contextmenu',e=>{if(e.target.closest('.bub'))e.preventDefault()});
+lst.addEventListener('touchstart',e=>{const b=e.target.closest('.bub');if(!b||e.target.closest('.rx,.acts,a'))return;clearTimeout(rxTimer);rxTimer=setTimeout(()=>{rxTimer=null;showBar(b);b.dataset.lp=1;navigator.vibrate&&navigator.vibrate(15)},450)},{passive:true});
+['touchend','touchmove','touchcancel'].forEach(t=>lst.addEventListener(t,()=>{clearTimeout(rxTimer)},{passive:true}));
+lst.addEventListener('click',e=>{const b=e.target.closest('.bub');if(b&&b.dataset.lp){delete b.dataset.lp;e.stopPropagation();e.preventDefault()}},true);
+if(matchMedia('(hover:hover)').matches){lst.addEventListener('mouseover',e=>{const b=e.target.closest('.bub');if(!b||e.target.closest('.acts'))return;clearTimeout(rxHide);if(rxFor!==Number(b.dataset.id))showBar(b)});lst.addEventListener('mouseout',e=>{if(e.target.closest('.bub'))rxHide=setTimeout(hideBar,350)})}
+lst.addEventListener('scroll',hideBar,{passive:true});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#rbar')&&!e.target.closest('.bub'))hideBar()});
 // sheets
 let sheetFn=null;
 function sheet(html,fn){$('gs').innerHTML=html;sheetFn=fn||null;$('gm').classList.remove('hidden')}
