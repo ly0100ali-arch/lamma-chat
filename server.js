@@ -120,8 +120,8 @@ function coinForMessage(uid, kind) {
   if (coinsToday(uid) >= 200) return;
   coinAdd(uid, 1, 'رسالة في غرفة');
 }
-const pub = u => ({ id: u.id, nick: u.nick, color: u.color, role: u.role, verified: !!u.verified, cos: parseCos(u.cos), ...tierOf(u) });
-const U_COLS = 'id,username,nick,color,role,banned,msg_count,active_days,bonus,status,verified,hide_online,dm_policy,cos,seen_tier';
+const pub = u => ({ id: u.id, nick: u.nick, color: u.color, role: u.role, verified: !!u.verified, avatar: u.avatar || '', cos: parseCos(u.cos), ...tierOf(u) });
+const U_COLS = 'id,username,nick,color,role,banned,msg_count,active_days,bonus,status,verified,hide_online,dm_policy,cos,seen_tier,avatar';
 
 function auth(req, res, next) {
   const tok = req.cookies.lm; if (!tok) return res.status(401).json({ error: 'auth' });
@@ -208,6 +208,14 @@ app.post('/api/me', auth, (req, res) => {
   const nick = clean(req.body.nick, 24); if (nick.length < 2) return res.status(422).json({ error: 'nick' });
   db.prepare('UPDATE lm_users SET nick=? WHERE id=?').run(nick, req.user.id); if (Number.isInteger(req.body.color)) db.prepare('UPDATE lm_users SET color=? WHERE id=?').run(((req.body.color % 8) + 8) % 8, req.user.id);
   broadcast({ t: 'users' }); res.json({ ok: true });
+});
+// profile picture: one small square jpeg made on the phone, stored on the user (not on each message)
+app.post('/api/me/avatar', auth, (req, res) => {
+  const img = String(req.body.img || '');
+  if (img && (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(img) || img.length > 150000)) return res.status(422).json({ error: 'img' });
+  db.prepare('UPDATE lm_users SET avatar=? WHERE id=?').run(img, req.user.id);
+  broadcast({ t: 'users' });
+  res.json({ ok: true, avatar: img });
 });
 app.post('/api/password', auth, (req, res) => {
   const u = db.prepare('SELECT pass FROM lm_users WHERE id=?').get(req.user.id);
@@ -359,7 +367,7 @@ app.post('/api/dm', auth, (req, res) => {
   const o = db.prepare('SELECT id uid,nick name,color FROM lm_users WHERE id=?').get(other);
   res.json({ id: row.room_id, ...o, unread: 0 });
 });
-const MSG = 'SELECT m.id,m.room_id,m.user_id,m.body,m.img,m.kind,m.reply_to,m.created_at,m.edited_at,m.deleted,u.nick,u.color,u.role,u.msg_count,u.active_days,u.bonus,u.verified,u.cos,r.body rbody,ru.nick rnick FROM lm_msgs m JOIN lm_users u ON u.id=m.user_id LEFT JOIN lm_msgs r ON r.id=m.reply_to LEFT JOIN lm_users ru ON ru.id=r.user_id';
+const MSG = 'SELECT m.id,m.room_id,m.user_id,m.body,m.img,m.kind,m.reply_to,m.created_at,m.edited_at,m.deleted,u.avatar,u.nick,u.color,u.role,u.msg_count,u.active_days,u.bonus,u.verified,u.cos,r.body rbody,ru.nick rnick FROM lm_msgs m JOIN lm_users u ON u.id=m.user_id LEFT JOIN lm_msgs r ON r.id=m.reply_to LEFT JOIN lm_users ru ON ru.id=r.user_id';
 const shape = m => { const t = tierOf(m); const { msg_count, active_days, bonus, ...rest } = m; return { ...rest, cos: parseCos(rest.cos), tier: t.tier, tier_name: t.tier_name, tier_label: t.tier_label, level: t.level }; };
 const REACTS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 function reactsFor(ids) {
