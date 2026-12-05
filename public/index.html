@@ -138,7 +138,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
   <div id="f-nick"><label for="nick">اسمك اللي يظهر للأصحاب</label><input class="in" id="nick" maxlength="24" autocomplete="nickname"></div>
   <label for="user">اسم المستخدم (إنجليزي)</label><input class="in" id="user" dir="ltr" maxlength="20" autocapitalize="none" autocomplete="username" inputmode="latin">
   <label for="pass">كلمة السر</label><div class="pw"><input class="in" id="pass" type="password" minlength="6" autocomplete="current-password"><button type="button" id="eye" aria-label="إظهار">👁</button></div>
-  <div id="f-inv"><label for="inv">كود التوثيق (اختياري، لو معاك كود من صاحبك هتاخد علامة ✓ زرقا)</label><input class="in" id="inv" dir="ltr" autocapitalize="none" autocomplete="off"></div>
+  <div id="f-inv"><label for="inv">كود التوثيق (اختياري، لو معاك كود من صاحبك هتاخد علامة ✓ زرقاء)</label><input class="in" id="inv" dir="ltr" autocapitalize="none" autocomplete="off"></div>
   <div id="f-own" class="hidden"><label for="own">كود صاحب الموقع (لمرة واحدة)</label><input class="in" id="own" dir="ltr" autocapitalize="none" autocomplete="off"></div>
   <button class="link hidden" type="button" id="ownlink" style="margin-top:2px">أنا صاحب الموقع</button>
   <p class="err" id="err"></p>
@@ -321,7 +321,7 @@ async function showHub(){const f=async()=>{const s=await api('/admin/stats');con
  <p class="sub" style="font-size:12px;margin:0">الأرقام لرسائل الغرف العامة بس. الرسائل الخاصة مش بتتقرا ولا بتتعد.</p>
  <div class="grid2"><button class="sm" id="h-mem">👥 الأعضاء والكتم والحظر</button><button class="sm" id="h-rep">🚩 البلاغات (${s.openReports})</button><button class="sm" id="h-rooms">💬 الغرف</button><button class="sm" id="h-log">📜 سجل الإدارة</button><button class="sm" id="h-csv">⬇️ تصدير الأعضاء</button></div>
  <div class="sec">إعلان للكل</div><textarea class="in" id="h-ann" rows="2" maxlength="300" placeholder="اكتب الإعلان (فاضي = مسح)">${esc(s.announcement)}</textarea><button class="sm" id="h-annb" style="margin-top:6px">نشر</button>
- <div class="sec">كود التوثيق (اللي يكتبه وقت التسجيل ياخد ✓ زرقا)</div><div class="in" dir="ltr" style="user-select:all">${esc(s.invite||'-')}</div><div class="sub" style="font-size:12px;margin:4px 0">التسجيل ${s.closed?'مقفول':'مفتوح'}</div>
+ <div class="sec">كود التوثيق (اللي يكتبه وقت التسجيل ياخد ✓ زرقاء)</div><div class="in" dir="ltr" style="user-select:all">${esc(s.invite||'-')}</div><div class="sub" style="font-size:12px;margin:4px 0">التسجيل ${s.closed?'مقفول':'مفتوح'}</div>
  <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="sm" id="h-rot">🔄 كود جديد</button><button class="sm ${s.closed?'':'red'}" id="h-cl">${s.closed?'🔓 افتح التسجيل':'🔒 اقفل التسجيل'}</button></div>${closeX}`,f);
  const $$=id=>$(id);
  $('h-mem').onclick=showAdmin;$('h-rep').onclick=showReports;$('h-rooms').onclick=showRooms;$('h-log').onclick=showLog;$('h-csv').onclick=()=>{location.href='/api/admin/export.csv'};
