@@ -34,7 +34,7 @@ button{cursor:pointer}
 .vf{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:#1d9bf0;color:#fff;font-size:10px;font-weight:800;vertical-align:middle;margin-inline-start:2px}
 .tb{font-size:14px;margin-inline-start:3px}
 .pic{display:block;max-width:100%;max-height:260px;border-radius:10px;margin:2px 0 4px;cursor:zoom-in}
-.sheet.big{max-width:420px;max-height:86vh;overflow:auto}
+.sheet.big{max-width:420px}
 .lb{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--line)}
 .lb .rk{width:26px;text-align:center;font-weight:800;color:var(--mute)}
 .lb .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -133,8 +133,13 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
 .send{background:var(--accent);color:var(--accent-ink);border:0;border-radius:50%;width:44px;height:44px;font-weight:800;font-size:20px;flex:none;display:grid;place-items:center}
 .send svg{transform:scaleX(-1)}
 .conn{background:var(--danger);color:#fff;text-align:center;font-size:13px;padding:3px}
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;z-index:20}
-.sheet{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;width:100%;max-width:340px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:10px;z-index:20;overflow:hidden}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;width:100%;max-width:340px;
+ max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.sheet h3{position:sticky;top:-18px;margin:0 0 8px;padding:6px 0 8px;background:var(--panel);z-index:2}
+.sheet .sm.w{display:block;width:100%;margin-top:8px;padding:11px 12px;font-size:14px;text-align:center}
+.sheet .sw{display:flex;gap:8px;margin-top:6px}
+.sheet .xclose{position:sticky;bottom:-18px;display:block;width:100%;background:var(--panel);padding:10px 0 6px;margin-top:6px;z-index:2}
 .sheet h3{margin:0 0 8px}
 .scrim{display:none}
 @media(max-width:760px){
@@ -245,7 +250,7 @@ let ann=null;function drawAnn(){const on=ann&&String(localStorage.lmAnn)!==Strin
 $('annx').onclick=()=>{localStorage.lmAnn=ann.id;drawAnn()};
 function drawRooms(){const one=r=>`<button class="room ${cur&&cur.id===r.id?'on':''}" data-id="${r.id}"><span class="n">${ico(r)}${esc(r.name)}</span>${unread[r.id]?`<span class="badge">${unread[r.id]}</span>`:''}</button>`;
  const pr=rooms.filter(r=>r.dm),gr=rooms.filter(r=>r.group);$('rooms').innerHTML='<h2 style="padding:8px 8px 4px">الغرف</h2>'+rooms.filter(r=>!r.dm&&!r.group).map(one).join('')+(gr.length?'<h2 style="padding:12px 8px 4px">مجموعات خاصة</h2>'+gr.map(one).join(''):'')+(pr.length?'<h2 style="padding:12px 8px 4px">رسائل خاصة</h2>'+pr.map(one).join(''):'')+'<button class="room" id="newroom" style="color:var(--accent)">＋ غرفة جديدة</button><button class="room" id="newgroup" style="color:var(--accent)">🔒 مجموعة خاصة جديدة</button><button class="room" id="joingroup" style="color:var(--accent)">🔑 انضم لمجموعة بكلمة سر</button>';
- $('newroom').onclick=()=>{closeSide();$('modal').classList.remove('hidden');$('mname').value='';$('merr').textContent='';$('mname').focus()};
+ $('newroom').onclick=()=>{closeSide();$('modal').classList.remove('hidden');$('mform').scrollTop=0;$('mname').value='';$('merr').textContent='';$('mname').focus()};
  $('newgroup').onclick=()=>{closeSide();groupSheet(true)};$('joingroup').onclick=()=>{closeSide();groupSheet(false)};
  $('rooms').querySelectorAll('.room[data-id]').forEach(b=>b.onclick=()=>{openRoom(Number(b.dataset.id));closeSide()})}
 async function openRoom(id){cur=rooms.find(r=>r.id===id);localStorage.lmRoom=id;unread[id]=0;noMore=false;replyTo=null;$('replying').classList.add('hidden');$('rname').textContent=ico(cur)+cur.name;$('leave').classList.toggle('hidden',!cur.group);drawRooms();drawTyping();drawPin();
@@ -402,31 +407,33 @@ function groupSheet(create){sheet(`<h3>${create?'🔒 مجموعة خاصة جد
 $('leave').onclick=async()=>{if(!cur||!cur.group||!confirm('تخرج من المجموعة؟ هتحتاج الكلمة السرية عشان ترجع.'))return;const id=cur.id;await api('/groups/'+id+'/leave',{method:'POST'}).catch(()=>{});rooms=rooms.filter(r=>r.id!==id);openRoom(rooms.find(x=>!x.dm&&!x.group).id)};
 // sheets
 let sheetFn=null;
-function sheet(html,fn){$('gs').innerHTML=html;sheetFn=fn||null;$('gm').classList.remove('hidden')}
+function sheet(html,fn){$('gs').innerHTML=html;sheetFn=fn||null;$('gm').classList.remove('hidden');$('gs').scrollTop=0}
 $('gm').onclick=e=>{if(e.target===$('gm')){$('gm').classList.add('hidden');sheetFn=null}};
-const closeX='<button class="link" type="button" onclick="document.getElementById(\'gm\').classList.add(\'hidden\')">إغلاق</button>';
+const closeX='<button class="link xclose" type="button" onclick="document.getElementById(\'gm\').classList.add(\'hidden\')">إغلاق</button>';
 const row=(u,extra='')=>`<div class="lb">${av(u,'av s')}<div class="nm">${esc(u.nick)} <span class="tb">${tb(u)}</span></div>${extra}</div>`;
 async function showLB(){closeSide();const f=async()=>{const L=await api('/leaderboard');sheet('<h3>🏆 المتصدرين</h3><p class="sub" style="font-size:13px;margin:0 0 8px">النقاط = رسالة بنقطة + 10 نقاط عن كل يوم بتدخل فيه. الرتب بالنشاط بس ومفيش حاجة بتتشترى.</p>'+L.map((u,i)=>`<div class="lb"><div class="rk">${['🥇','🥈','🥉'][i]||i+1}</div>${av(u,'av s')}<div class="nm">${esc(u.nick)} <span class="tb">${tb(u)}</span><div style="font-size:12px;color:var(--mute)">${u.tier_name}</div></div><div class="sc">${u.score}</div></div>`).join('')+closeX,f)};f().catch(()=>{})}
 async function showMembers(){closeSide();const f=async()=>{const L=await api('/users');sheet('<h3>👥 الأعضاء</h3>'+L.map(u=>row(u,u.id===me.id?'<span class="sub" style="margin:0">إنت</span>':`<button class="sm" data-dm="${u.id}">💬 رسالة</button>`)+'').join('')+closeX,f);$('gs').querySelectorAll('[data-dm]').forEach(b=>b.onclick=async()=>{const r=await api('/dm',{method:'POST',body:{user_id:Number(b.dataset.dm)}});if(!rooms.find(x=>x.id===r.id))rooms.push({...r,dm:true});$('gm').classList.add('hidden');openRoom(r.id)})};f().catch(()=>{})}
 async function showMe(){closeSide();me=await api('/me');const bio=(await api('/profile/'+me.id)).bio||'';const n=me.next;const pct=n?Math.min(100,Math.round(me.score/n.min*100)):100;
  sheet(`<h3>${esc(me.nick)} <span class="tb">${tb(me)}</span></h3><div class="sub" style="margin:0">@${esc(me.username)} · ${me.tier_name}${me.role==='owner'?' · صاحب الموقع':''}</div>
  <div class="bar"><div style="width:${pct}%"></div></div><div class="sub" style="font-size:13px;margin:0">${me.score} نقطة${n?' · باقي '+(n.min-me.score)+' للرتبة '+n.name:' · وصلت لأعلى رتبة'}</div>
- <div class="sec">الاسم</div><input class="in" id="pn" maxlength="24" value="${esc(me.nick)}"><div class="sec">الحالة (سطر قصير)</div><input class="in" id="pst" maxlength="40" value="${esc(me.status||'')}"><div class="sec">نبذة عني</div><textarea class="in" id="pbio" rows="2" maxlength="200">${esc(bio)}</textarea><div style="display:flex;gap:6px;margin-top:8px">${COLORS.map((c,i)=>`<button type="button" data-c="${i}" style="flex:1;height:30px;border-radius:9px;border:${me.color===i?'3px solid var(--text)':'0'};background:${c}"></button>`).join('')}</div>
- <button class="btn" id="psave" style="margin-top:10px">حفظ</button>
- <div class="sec">كود التوثيق (اختياري)</div>${me.verified?'<div style="color:#1d9bf0;font-weight:700">✓ حسابك موثّق</div>':'<input class="in" id="pvc" dir="ltr" autocapitalize="none" autocomplete="off"><button class="sm" id="pvb" style="margin-top:8px">تفعيل</button><p class="err" id="pve" style="min-height:0;margin:6px 0 0"></p>'}
- <div class="sec">تغيير كلمة السر</div><input class="in" id="pc" type="password" placeholder="الحالية" autocomplete="current-password"><input class="in" id="pnw" type="password" placeholder="الجديدة (6 على الأقل)" style="margin-top:6px" autocomplete="new-password"><button class="sm" id="ppw" style="margin-top:8px">غيّر</button>
- <p class="err" id="pe" style="min-height:0"></p>
- <div class="sec">الخصوصية</div><button class="sm" id="pho">${me.hide_online?'👁 آخر ظهور مخفي':'👁 آخر ظهور ظاهر'}</button> <button class="sm" id="pdm">${me.dm_policy==='nobody'?'💬 الرسائل: محدش':'💬 الرسائل: الكل'}</button>
- <div class="sec">المظهر</div><button class="sm" id="pth">${document.documentElement.dataset.theme==='light'?'🌙 غامق':'☀️ فاتح'}</button>
- ${me.role==='owner'?'<div class="sec">الإدارة</div><button class="sm" id="prep">🚩 البلاغات</button> <button class="sm" id="padm">🛠 لوحة الإدارة</button>':''}
- <button class="btn" id="plo" style="background:var(--panel2);color:var(--danger)">تسجيل الخروج</button>${closeX}`);
+ <div class="sec">الاسم</div><input class="in" id="pn" maxlength="24" value="${esc(me.nick)}">
+ <div class="sec">الحالة (سطر قصير)</div><input class="in" id="pst" maxlength="40" value="${esc(me.status||'')}">
+ <div class="sec">نبذة عني</div><textarea class="in" id="pbio" rows="2" maxlength="200">${esc(bio)}</textarea>
+ <div class="sec">لون الصورة</div><div class="sw">${COLORS.map((c,i)=>`<button type="button" data-c="${i}" style="flex:1;height:34px;border-radius:10px;border:${me.color===i?'3px solid var(--text)':'0'};background:${c}"></button>`).join('')}</div>
+ <button class="btn" id="psave" style="margin-top:14px">حفظ</button><p class="err" id="pse" style="min-height:0;margin:6px 0 0"></p>
+ <div class="sec">كود التوثيق (اختياري)</div>${me.verified?'<div style="color:#1d9bf0;font-weight:700;margin-top:6px">✓ حسابك موثّق</div>':'<input class="in" id="pvc" dir="ltr" autocapitalize="none" autocomplete="off" placeholder="كود التوثيق"><button class="sm w" id="pvb">تفعيل</button><p class="err" id="pve" style="min-height:0;margin:6px 0 0"></p>'}
+ <div class="sec">تغيير كلمة السر</div><input class="in" id="pc" type="password" placeholder="كلمة السر الحالية" autocomplete="current-password"><input class="in" id="pnw" type="password" placeholder="الجديدة (6 على الأقل)" style="margin-top:8px" autocomplete="new-password"><button class="sm w" id="ppw">غيّر كلمة السر</button><p class="err" id="pe" style="min-height:0;margin:6px 0 0"></p>
+ <div class="sec">الخصوصية</div><button class="sm w" id="pho">${me.hide_online?'👁 آخر ظهور: مخفي':'👁 آخر ظهور: ظاهر'}</button><button class="sm w" id="pdm">${me.dm_policy==='nobody'?'💬 الرسائل: محدش':'💬 الرسائل: الكل'}</button>
+ <div class="sec">المظهر</div><button class="sm w" id="pth">${document.documentElement.dataset.theme==='light'?'☀️ الوضع الحالي: فاتح':'🌙 الوضع الحالي: غامق'}</button>
+ ${me.role==='owner'?'<div class="sec">الإدارة</div><button class="sm w" id="prep">🚩 البلاغات</button><button class="sm w" id="padm">🛠 لوحة الإدارة</button>':''}
+ <button class="btn" id="plo" style="margin-top:20px;background:var(--panel2);color:var(--danger)">تسجيل الخروج</button>${closeX}`);
  let col=me.color;$('gs').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{col=Number(b.dataset.c);$('gs').querySelectorAll('[data-c]').forEach(x=>x.style.border='0');b.style.border='3px solid var(--text)'});
- $('psave').onclick=async()=>{try{await api('/me',{method:'POST',body:{nick:$('pn').value,color:col,status:$('pst').value,bio:$('pbio').value}});me=await api('/me');boot2();$('pe').style.color='var(--ok)';$('pe').textContent='اتحفظ'}catch{$('pe').style.color='var(--danger)';$('pe').textContent='الاسم قصير'}};
+ $('psave').onclick=async()=>{const E=$('pse');try{await api('/me',{method:'POST',body:{nick:$('pn').value,color:col,status:$('pst').value,bio:$('pbio').value}});me=await api('/me');boot2();E.style.color='var(--ok)';E.textContent='اتحفظ'}catch{E.style.color='var(--danger)';E.textContent='الاسم قصير'}};
  if($('pvb'))$('pvb').onclick=async()=>{try{await api('/verify',{method:'POST',body:{code:$('pvc').value}});me=await api('/me');boot2();showMe()}catch(x){$('pve').textContent=x.code==='slow'?ERR.slow:'كود التوثيق غلط'}};
  $('ppw').onclick=async()=>{try{await api('/password',{method:'POST',body:{current:$('pc').value,password:$('pnw').value}});$('pe').style.color='var(--ok)';$('pe').textContent='اتغيّرت كلمة السر';$('pc').value=$('pnw').value=''}catch(x){$('pe').style.color='var(--danger)';$('pe').textContent=x.code==='password'?ERR.password:'كلمة السر الحالية غلط'}};
  $('pho').onclick=async()=>{try{const r=await api('/privacy',{method:'POST',body:{hide_online:!me.hide_online,dm_policy:me.dm_policy}});me.hide_online=r.hide_online;showMe()}catch{$('pe').textContent='ما اتحفظش'}};
  $('pdm').onclick=async()=>{try{const r=await api('/privacy',{method:'POST',body:{hide_online:me.hide_online,dm_policy:me.dm_policy==='nobody'?'all':'nobody'}});me.dm_policy=r.dm_policy;showMe()}catch{$('pe').textContent='ما اتحفظش'}};
- $('pth').onclick=()=>{const l=document.documentElement.dataset.theme!=='light';document.documentElement.dataset.theme=l?'light':'';localStorage.lmTheme=l?'light':'dark';$('pth').textContent=l?'🌙 غامق':'☀️ فاتح'};
+ $('pth').onclick=()=>{const l=document.documentElement.dataset.theme!=='light';document.documentElement.dataset.theme=l?'light':'';localStorage.lmTheme=l?'light':'dark';$('pth').textContent=l?'☀️ الوضع الحالي: فاتح':'🌙 الوضع الحالي: غامق'};
  $('plo').onclick=logout;if($('prep')){$('prep').onclick=showReports;$('padm').onclick=showHub}}
 function boot2(){$('menm').innerHTML=esc(me.nick)+' <span class="tb">'+tb(me)+'</span>';$('meav').style.background=COLORS[me.color%8];$('meav').textContent=[...me.nick][0]}
 async function showReports(){const f=async()=>{const L=await api('/reports');sheet('<h3>🚩 البلاغات</h3>'+(L.length?L.map(r=>`<div class="lb" style="display:block"><b>${esc(r.author)}</b> <span class="sub" style="font-size:12px;margin:0">بلّغ ${esc(r.reporter)}</span><div style="margin:4px 0">${esc(r.body.slice(0,200))}</div>${r.reason?`<div class="sub" style="font-size:13px;margin:0">السبب: ${esc(r.reason)}</div>`:''}<div style="display:flex;gap:6px;margin-top:6px"><button class="sm" data-del="${r.msg_id}" data-id="${r.id}">حذف الرسالة</button><button class="sm red" data-ban="${r.author_id}" data-id="${r.id}">حظر العضو</button><button class="sm" data-ok="${r.id}">تجاهل</button></div></div>`).join(''):'<p class="sub">مفيش بلاغات.</p>')+closeX,f);
