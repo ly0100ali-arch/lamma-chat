@@ -139,8 +139,11 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
 .emo{display:flex;gap:2px;padding:6px 10px;background:var(--panel);border-top:1px solid var(--line);overflow-x:auto}
 .emo button{background:none;border:0;font-size:24px;padding:2px 6px;flex:none}
 .comp{display:flex;gap:8px;align-items:flex-end;padding:8px 10px;padding-bottom:max(8px,env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line)}
-.comp textarea{flex:1;resize:none;max-height:120px;background:var(--bg);border:1px solid var(--line);border-radius:20px;padding:10px 14px;outline:none;line-height:1.4}
-.comp textarea:focus{border-color:var(--accent)}
+.pill{flex:1;display:flex;align-items:flex-end;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:23px;padding:4px 8px;min-height:46px;max-width:100%;overflow:hidden}
+.pill:focus-within{border-color:var(--accent)}
+.pill textarea{flex:1;min-width:0;resize:none;max-height:120px;background:none;border:0;outline:none;padding:11px 4px;line-height:1.4;font:inherit;color:inherit}
+.emb{background:none;border:0;font-size:21px;line-height:1;padding:10px 6px;flex:none;opacity:.9}
+.send.ph{background:var(--panel2);color:var(--text)}
 .send{background:var(--accent);color:var(--accent-ink);border:0;border-radius:50%;width:44px;height:44px;font-weight:800;font-size:20px;flex:none;display:grid;place-items:center}
 .send svg{transform:scaleX(-1)}
 .conn{background:var(--danger);color:#fff;text-align:center;font-size:13px;padding:3px}
@@ -210,10 +213,9 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
   <div class="emo hidden" id="emo"></div>
   <div class="fmt hidden" id="fmtbar"><button type="button" data-f="**">غامق</button><button type="button" data-f="_">مائل</button><button type="button" data-f="~~">مشطوب</button><button type="button" data-f="`">كود</button></div>
   <form class="comp" id="comp">
-   <button type="button" class="ibtn" id="emobtn" aria-label="إيموجي">🙂</button>
-   <button type="button" class="ibtn" id="plusbtn" aria-label="المزيد">＋</button><input type="file" id="file" accept="image/*" class="hidden">
-   <textarea id="msg" rows="1" maxlength="1000" placeholder="اكتب رسالة..." enterkeyhint="send"></textarea>
+   <div class="pill"><textarea id="msg" rows="1" maxlength="1000" placeholder="اكتب هنا..." enterkeyhint="send"></textarea><button type="button" class="emb" id="emobtn" aria-label="إيموجي">🙂</button></div>
    <button class="send" id="sendb" aria-label="إرسال"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button>
+   <input type="file" id="file" accept="image/*" class="hidden">
   </form>
  </section>
 </div>
@@ -277,7 +279,7 @@ function drawRooms(){const one=r=>`<button class="room ${cur&&cur.id===r.id?'on'
  $('newroom').onclick=()=>{closeSide();$('modal').classList.remove('hidden');$('mform').scrollTop=0;$('mname').value='';$('merr').textContent='';$('mname').focus()};
  if($('newgroup'))$('newgroup').onclick=()=>{closeSide();groupSheet()};$('foldersbtn').onclick=()=>{closeSide();foldersSheet()};
  $('rooms').querySelectorAll('.room[data-id]').forEach(b=>b.onclick=()=>{openRoom(Number(b.dataset.id));closeSide()})}
-async function openRoom(id){cur=rooms.find(r=>r.id===id);localStorage.lmRoom=id;unread[id]=0;noMore=false;replyTo=null;$('replying').classList.add('hidden');$('rname').textContent=ico(cur)+cur.name;const isGrp=!!cur.group,isOwn=isGrp&&me.role==='owner';if(!isGrp&&!cur.dm&&pendingImg){pendingImg=null;$('plusbtn').style.outline=''}$('leave').classList.toggle('hidden',!isGrp||isOwn);$('gadm').classList.toggle('hidden',!isOwn);drawRooms();drawTyping();drawPin();
+async function openRoom(id){cur=rooms.find(r=>r.id===id);localStorage.lmRoom=id;unread[id]=0;noMore=false;replyTo=null;$('replying').classList.add('hidden');$('rname').textContent=ico(cur)+cur.name;const isGrp=!!cur.group,isOwn=isGrp&&me.role==='owner';if(!isGrp&&!cur.dm&&pendingImg){pendingImg=null;$('sendb').style.outline=''}setSendIcon();$('leave').classList.toggle('hidden',!isGrp||isOwn);$('gadm').classList.toggle('hidden',!isOwn);drawRooms();drawTyping();drawPin();
  $('list').innerHTML='<div class="empty">...</div>';msgs=await api(`/rooms/${id}/messages`);if(!cur||cur.id!==id)return;noMore=msgs.length<50;render(true);api(`/rooms/${id}/read`,{method:'POST'}).catch(()=>{})}
 function render(bottom){const l=$('list');const keep=l.scrollHeight-l.scrollTop;let h='',lastDay='';
  if(!msgs.length)h='<div class="empty">لسه مفيش رسايل. ابدأ إنت 👋</div>';
@@ -302,13 +304,22 @@ $('list').onscroll=async()=>{const l=$('list');if(l.scrollTop<40&&!loadingOld&&!
 $('rpx').onclick=()=>{replyTo=null;$('replying').classList.add('hidden')};
 
 let pendingImg=null;
-async function send(){const ta=$('msg');const body=ta.value.trim();const img=pendingImg;if(!body&&!img)return;pendingImg=null;$('plusbtn').style.outline='';ta.value='';grow();const rt=replyTo&&replyTo.id;replyTo=null;$('replying').classList.add('hidden');
+async function send(){const ta=$('msg');const body=ta.value.trim();const img=pendingImg;if(!body&&!img)return;pendingImg=null;ta.value='';grow();const rt=replyTo&&replyTo.id;replyTo=null;$('replying').classList.add('hidden');
  try{await api(`/rooms/${cur.id}/messages`,{method:'POST',body:{body,img,reply_to:rt}})}catch(x){ta.value=body;pendingImg=img;grow();alert(x.code==='slow'?'بتبعت بسرعة، استنى شوية':x.code==='img'?ERR.img:'الرسالة ما اتبعتتش، جرّب تاني')}}
 $('comp').onsubmit=e=>{e.preventDefault();send();$('msg').focus()};
-$('plusbtn').onclick=()=>{const canImg=!cur||cur.group||cur.dm;sheet(`<h3>المزيد</h3>${canImg?'<button class="btn" id="pimg" style="margin-top:4px">🖼 صورة</button>':''}<button class="btn" id="pfmt" style="background:var(--panel2);color:var(--text);margin-top:8px">✍️ تنسيق الرسالة</button><button class="btn" id="pqk" style="background:var(--panel2);color:var(--text);margin-top:8px">⚡ ردود سريعة</button>${closeX}`);
- if($('pimg'))$('pimg').onclick=()=>{$('gm').classList.add('hidden');$('file').click()};
- $('pfmt').onclick=()=>{$('gm').classList.add('hidden');$('fmtbar').classList.remove('hidden');$('msg').focus()};
- $('pqk').onclick=()=>quickSheet()};
+// the composer has no plus button any more: image lives on the send button while the box is empty,
+// formatting appears when text is selected, and a long press on the emoji opens saved replies
+const ICON_SEND='<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg>';
+const ICON_PIC='<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M4 5h16a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1zm1 2v7l3.5-3.5L12 14l2.5-2.5L19 15V7H5zm10 1.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3z"/></svg>';
+function canImg(){return !!(!cur||cur.group||cur.dm)}
+function setSendIcon(){const b=$('sendb');const t=$('msg').value.trim();const photo=!!(!t&&!pendingImg&&canImg());
+ b.innerHTML=photo?ICON_PIC:ICON_SEND;b.classList.toggle('ph',photo);b.setAttribute('aria-label',photo?'صورة':'إرسال')}
+let emoTimer=null,emoLong=false;
+$('emobtn').addEventListener('pointerdown',()=>{emoLong=false;emoTimer=setTimeout(()=>{emoLong=true;$('emo').classList.add('hidden');quickSheet()},550)});
+['pointerup','pointerleave','pointercancel'].forEach(ev=>$('emobtn').addEventListener(ev,()=>{if(emoTimer)clearTimeout(emoTimer)}));
+$('emobtn').addEventListener('click',e=>{if(emoLong){e.preventDefault();emoLong=false;return}$('emo').classList.toggle('hidden')});
+$('sendb').onclick=()=>{const t=$('msg').value.trim();if(!t&&!pendingImg&&canImg()){$('file').click();return}send()};
+document.addEventListener('selectionchange',()=>{const t=$('msg');const on=document.activeElement===t&&t.selectionEnd>t.selectionStart;$('fmtbar').classList.toggle('hidden',!on)});
 // saved quick replies: tap one to drop it in the box, save whatever is in the box now
 async function quickSheet(){let L=[];try{L=await api('/quick')}catch{}
  sheet(`<h3>⚡ ردود سريعة</h3><p class="sub" style="font-size:13px;margin:0 0 6px">اضغط على رد يحط في الخانة، وتقدر تعدله قبل ما تبعته.</p>${L.length?L.map(q=>`<div class="lb"><div class="nm" style="white-space:normal">${esc(q.body)}</div><button class="sm" data-q="${q.id}">حطّه</button><button class="sm red" data-qd="${q.id}">حذف</button></div>`).join(''):'<p class="sub" style="margin:0;font-size:13px">لسه مفيش ردود محفوظة.</p>'}<button class="sm w" id="qsave">احفظ اللي في الخانة</button><p class="err" id="qe" style="min-height:0;margin:6px 0 0"></p>${closeX}`);
@@ -318,9 +329,9 @@ async function quickSheet(){let L=[];try{L=await api('/quick')}catch{}
 $('fmtbar').onclick=e=>{const b=e.target.closest('button[data-f]');if(!b)return;const t=$('msg'),m=b.dataset.f,s0=t.selectionStart,e0=t.selectionEnd,v=t.value;
  t.value=v.slice(0,s0)+m+v.slice(s0,e0)+m+v.slice(e0);t.focus();t.selectionStart=s0+m.length;t.selectionEnd=e0+m.length};
 $('msg').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(hover:hover)').matches){e.preventDefault();send()}};
-function grow(){const t=$('msg');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,120)+'px'}
+function grow(){const t=$('msg');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,120)+'px';setSendIcon()}
 let lastT=0;$('msg').oninput=()=>{grow();if(Date.now()-lastT>2500&&cur){lastT=Date.now();api(`/rooms/${cur.id}/typing`,{method:'POST'}).catch(()=>{})}};
-$('emobtn').onclick=()=>$('emo').classList.toggle('hidden');
+
 $('emo').innerHTML=EMO.map(e=>`<button type="button">${e}</button>`).join('');
 $('emo').onclick=e=>{const b=e.target.closest('button');if(!b)return;const t=$('msg');const p=t.selectionStart??t.value.length;t.value=t.value.slice(0,p)+b.textContent+t.value.slice(p);t.focus();t.selectionStart=t.selectionEnd=p+b.textContent.length;grow()};
 
@@ -541,7 +552,7 @@ async function showAdmin(){const f=async()=>{const L=await api('/admin/users');s
 $('b-lb').onclick=showLB;$('b-mem').onclick=showMembers;$('b-me').onclick=showMe;
 // images: resize in the browser, keep it small
 // image picking now lives in the ＋ menu
-$('file').onchange=()=>{const f=$('file').files[0];$('file').value='';if(!f)return;const im=new Image();im.onload=()=>{let w=im.width,h=im.height;const k=Math.min(1,900/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);let q=.75,d;do{d=c.toDataURL('image/jpeg',q);q-=.1}while(d.length>280000&&q>.2);if(d.length>290000)return alert(ERR.img);pendingImg=d;$('plusbtn').style.outline='3px solid var(--accent)';$('msg').focus()};im.onerror=()=>alert(ERR.img);im.src=URL.createObjectURL(f)};
+$('file').onchange=()=>{const f=$('file').files[0];$('file').value='';if(!f)return;const im=new Image();im.onload=()=>{let w=im.width,h=im.height;const k=Math.min(1,900/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);let q=.75,d;do{d=c.toDataURL('image/jpeg',q);q-=.1}while(d.length>280000&&q>.2);if(d.length>290000)return alert(ERR.img);pendingImg=d;$('sendb').style.outline='3px solid var(--accent)';setSendIcon();$('msg').focus()};im.onerror=()=>alert(ERR.img);im.src=URL.createObjectURL(f)};
 boot();
 setTimeout(function(){var s=document.getElementById('splash');if(s)s.remove()},1350);
 </script>
