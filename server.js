@@ -185,6 +185,36 @@ app.get('/api/groups/:id/members', auth, (req, res) => {
   const id = Number(req.params.id); if (!canAccess(req.user.id, id)) return res.status(404).json({ error: 'nf' });
   res.json(db.prepare('SELECT u.id,u.username,u.nick,u.color,u.role,u.verified FROM lm_members m JOIN lm_users u ON u.id=m.user_id WHERE m.room_id=? AND u.banned=0 ORDER BY m.created_at').all(id));
 });
+// folders: each user sorts their own rooms into folders; nobody else sees them
+app.get('/api/folders', auth, (req, res) => {
+  const F = db.prepare('SELECT id,name FROM lm_folders WHERE user_id=? ORDER BY id').all(req.user.id);
+  const R = db.prepare('SELECT folder_id,room_id FROM lm_folder_rooms WHERE folder_id IN (SELECT id FROM lm_folders WHERE user_id=?)').all(req.user.id);
+  res.json(F.map(f => ({ id: f.id, name: f.name, rooms: R.filter(r => r.folder_id === f.id).map(r => r.room_id) })));
+});
+app.post('/api/folders', auth, (req, res) => {
+  const name = clean(req.body.name, 20);
+  if (name.length < 1) return res.status(422).json({ error: 'name' });
+  const c = db.prepare('SELECT COUNT(*) c FROM lm_folders WHERE user_id=?').get(req.user.id).c;
+  if (c >= 8) return res.status(422).json({ error: 'toomany' });
+  const r = db.prepare('INSERT INTO lm_folders (user_id,name) VALUES (?,?)').run(req.user.id, name);
+  res.json({ id: Number(r.lastInsertRowid), name, rooms: [] });
+});
+app.post('/api/folders/:id/toggle', auth, (req, res) => {
+  const id = Number(req.params.id), room = Number(req.body.room_id);
+  if (!db.prepare('SELECT 1 x FROM lm_folders WHERE id=? AND user_id=?').get(id, req.user.id)) return res.status(404).json({ error: 'nf' });
+  if (!db.prepare("SELECT 1 x FROM lm_rooms WHERE id=? AND kind='room'").get(room)) return res.status(404).json({ error: 'nf' });
+  const has = db.prepare('SELECT 1 x FROM lm_folder_rooms WHERE folder_id=? AND room_id=?').get(id, room);
+  if (has) db.prepare('DELETE FROM lm_folder_rooms WHERE folder_id=? AND room_id=?').run(id, room);
+  else db.prepare('INSERT INTO lm_folder_rooms (folder_id,room_id) VALUES (?,?)').run(id, room);
+  res.json({ ok: true, on: !has });
+});
+app.post('/api/folders/:id/delete', auth, (req, res) => {
+  const id = Number(req.params.id);
+  if (!db.prepare('SELECT 1 x FROM lm_folders WHERE id=? AND user_id=?').get(id, req.user.id)) return res.status(404).json({ error: 'nf' });
+  db.prepare('DELETE FROM lm_folder_rooms WHERE folder_id=?').run(id);
+  db.prepare('DELETE FROM lm_folders WHERE id=?').run(id);
+  res.json({ ok: true });
+});
 // saved quick replies: private to each user, capped at 20
 app.get('/api/quick', auth, (req, res) => {
   res.json(db.prepare('SELECT id,body FROM lm_quick WHERE user_id=? ORDER BY id DESC LIMIT 20').all(req.user.id));

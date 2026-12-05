@@ -263,14 +263,19 @@ async function boot(){
  connect();
 }
 const ico=r=>r.dm?'💬 ':r.group?'🔒 ':'# ';
-async function loadRooms(){const R=await api('/rooms');rooms=R.rooms.concat((R.groups||[]).map(g=>({...g,group:true}))).concat(R.dms.map(d=>({...d,dm:true})));rooms.forEach(r=>{if(r.unread)unread[r.id]=r.unread})}
+let folders=[];async function loadFolders(){try{folders=await api('/folders')}catch{folders=[]}}
+async function loadRooms(){const R=await api('/rooms');await loadFolders();rooms=R.rooms.concat((R.groups||[]).map(g=>({...g,group:true}))).concat(R.dms.map(d=>({...d,dm:true})));rooms.forEach(r=>{if(r.unread)unread[r.id]=r.unread})}
 function drawPin(){const p=cur&&cur.pin;$('pinbar').classList.toggle('hidden',!p);if(p)$('pintxt').innerHTML='📌 <b>'+esc(p.nick)+'</b> '+esc(p.body||'صورة')}
 let ann=null;function drawAnn(){const on=ann&&String(localStorage.lmAnn)!==String(ann.id);$('ann').classList.toggle('hidden',!on);if(on)$('anntxt').textContent='📢 '+ann.text}
 $('annx').onclick=()=>{localStorage.lmAnn=ann.id;drawAnn()};
 function drawRooms(){const one=r=>`<button class="room ${cur&&cur.id===r.id?'on':''}" data-id="${r.id}"><span class="n">${ico(r)}${esc(r.name)}</span>${unread[r.id]?`<span class="badge">${unread[r.id]}</span>`:''}</button>`;
- const pr=rooms.filter(r=>r.dm),gr=rooms.filter(r=>r.group);$('rooms').innerHTML='<h2 style="padding:8px 8px 4px">الغرف</h2>'+rooms.filter(r=>!r.dm&&!r.group).map(one).join('')+(gr.length?'<h2 style="padding:12px 8px 4px">مجموعات خاصة</h2>'+gr.map(one).join(''):'')+(pr.length?'<h2 style="padding:12px 8px 4px">رسائل خاصة</h2>'+pr.map(one).join(''):'')+'<button class="room" id="newroom" style="color:var(--accent)">＋ غرفة جديدة</button>'+(me.role==='owner'?'<button class="room" id="newgroup" style="color:var(--accent)">🔒 مجموعة خاصة جديدة</button>':'');
+ const pr=rooms.filter(r=>r.dm),gr=rooms.filter(r=>r.group);
+ const inF=new Set(folders.flatMap(f=>f.rooms||[]));
+ const rest=rooms.filter(r=>!r.dm&&!r.group&&!inF.has(r.id));
+ const fh=folders.map(f=>{const L=(f.rooms||[]).map(id=>rooms.find(r=>r.id===id)).filter(Boolean);return L.length?'<h2 style="padding:8px 8px 4px">📁 '+esc(f.name)+'</h2>'+L.map(one).join(''):''}).join('');
+ $('rooms').innerHTML=fh+'<h2 style="padding:8px 8px 4px">الغرف</h2>'+rest.map(one).join('')+(gr.length?'<h2 style="padding:12px 8px 4px">مجموعات خاصة</h2>'+gr.map(one).join(''):'')+(pr.length?'<h2 style="padding:12px 8px 4px">رسائل خاصة</h2>'+pr.map(one).join(''):'')+'<button class="room" id="newroom" style="color:var(--accent)">＋ غرفة جديدة</button>'+(me.role==='owner'?'<button class="room" id="newgroup" style="color:var(--accent)">🔒 مجموعة خاصة جديدة</button>':'')+'<button class="room" id="foldersbtn" style="color:var(--accent)">📁 فولدرات</button>';
  $('newroom').onclick=()=>{closeSide();$('modal').classList.remove('hidden');$('mform').scrollTop=0;$('mname').value='';$('merr').textContent='';$('mname').focus()};
- if($('newgroup'))$('newgroup').onclick=()=>{closeSide();groupSheet()};
+ if($('newgroup'))$('newgroup').onclick=()=>{closeSide();groupSheet()};$('foldersbtn').onclick=()=>{closeSide();foldersSheet()};
  $('rooms').querySelectorAll('.room[data-id]').forEach(b=>b.onclick=()=>{openRoom(Number(b.dataset.id));closeSide()})}
 async function openRoom(id){cur=rooms.find(r=>r.id===id);localStorage.lmRoom=id;unread[id]=0;noMore=false;replyTo=null;$('replying').classList.add('hidden');$('rname').textContent=ico(cur)+cur.name;const isGrp=!!cur.group,isOwn=isGrp&&me.role==='owner';$('leave').classList.toggle('hidden',!isGrp||isOwn);$('gadm').classList.toggle('hidden',!isOwn);drawRooms();drawTyping();drawPin();
  $('list').innerHTML='<div class="empty">...</div>';msgs=await api(`/rooms/${id}/messages`);if(!cur||cur.id!==id)return;noMore=msgs.length<50;render(true);api(`/rooms/${id}/read`,{method:'POST'}).catch(()=>{})}
@@ -430,6 +435,18 @@ async function runSearch(q){let R;try{R=await api('/search?q='+encodeURIComponen
 // private groups
 function groupSheet(){sheet(`<h3>🔒 مجموعة خاصة جديدة</h3><p class="sub" style="font-size:13px;margin:0 0 8px">المجموعة دي بتظهر ليك وللأعضاء اللي إنت تضيفهم بس. محدش يقدر يشوفها أو يدخلها لوحده.</p><label>اسم المجموعة</label><input class="in" id="gn" maxlength="30" autocomplete="off"><p class="err" id="ge"></p><button class="btn" id="gb" style="margin-top:6px">إنشاء</button>${closeX}`);
  $('gb').onclick=async()=>{$('gb').disabled=true;$('ge').textContent='';try{const g=await api('/groups',{method:'POST',body:{name:$('gn').value}});if(!rooms.find(x=>x.id===g.id))rooms.push({...g,group:true});$('gm').classList.add('hidden');drawRooms();openRoom(g.id);setTimeout(()=>groupAdmin(g.id),400)}catch(x){$('ge').textContent=ERR[x.code]||'حصل خطأ، جرّب تاني'}$('gb').disabled=false}}
+// folders: small sheets off the sidebar, one job each
+async function foldersSheet(){await loadFolders();
+ sheet(`<h3>📁 الفولدرات</h3><p class="sub" style="font-size:13px;margin:0 0 6px">الفولدرات دي بتاعتك لوحدك، محدش غيرك بيشوفها.</p>${folders.length?folders.map(f=>`<div class="lb"><div class="nm">📁 ${esc(f.name)} <span class="sub" style="margin:0;font-size:12px">${(f.rooms||[]).length} غرفة</span></div><button class="sm" data-fo="${f.id}">ترتيب</button></div>`).join(''):'<p class="sub" style="margin:0;font-size:13px">لسه مفيش فولدرات.</p>'}
+ <div class="sec">فولدر جديد</div><input class="in" id="fn" maxlength="20" placeholder="اسم الفولدر"><button class="sm w" id="fadd">إنشاء</button><p class="err" id="fe" style="min-height:0;margin:6px 0 0"></p>${closeX}`);
+ $('fadd').onclick=async()=>{const v=$('fn').value.trim();if(!v){$('fe').textContent='اكتب اسم الفولدر';return}try{await saved($('fadd'),()=>api('/folders',{method:'POST',body:{name:v}}));await loadFolders();drawRooms();foldersSheet()}catch(x){$('fe').textContent=x.code==='toomany'?'وصلت 8 فولدرات':'ما اتحفظش'}};
+ $('gs').querySelectorAll('[data-fo]').forEach(b=>b.onclick=()=>folderEdit(Number(b.dataset.fo)))}
+async function folderEdit(id){await loadFolders();const f=folders.find(x=>x.id===id);if(!f)return foldersSheet();
+ const L=rooms.filter(r=>!r.dm&&!r.group);const has=new Set(f.rooms||[]);
+ sheet(`<h3>📁 ${esc(f.name)}</h3><p class="sub" style="font-size:13px;margin:0 0 6px">اضغط على الغرفة تحطها في الفولدر أو تشيلها.</p>${L.map(r=>`<div class="lb"><div class="nm"># ${esc(r.name)}</div><button class="sm ${has.has(r.id)?'':'red'}" data-ft="${r.id}">${has.has(r.id)?'شيلها':'حطها'}</button></div>`).join('')}<button class="sm w" id="fdel" style="color:var(--danger);margin-top:10px">حذف الفولدر</button><button class="sm w" id="fb" style="margin-top:8px">⬅ رجوع</button>${closeX}`);
+ $('fb').onclick=()=>foldersSheet();
+ $('fdel').onclick=async()=>{if(!confirm('تحذف الفولدر؟ الغرف مش هتتمسح.'))return;try{await api('/folders/'+id+'/delete',{method:'POST'});await loadFolders();drawRooms();foldersSheet()}catch{}};
+ $('gs').querySelectorAll('[data-ft]').forEach(b=>b.onclick=async()=>{try{await api('/folders/'+id+'/toggle',{method:'POST',body:{room_id:Number(b.dataset.ft)}});await loadFolders();drawRooms();folderEdit(id)}catch{}})}
 // admin only: add a member by username, remove one; there is no self-join anywhere
 async function groupAdmin(id){id=id||(cur&&cur.id);if(!id)return;let L=[];try{L=await api('/groups/'+id+'/members')}catch{}
  const g=rooms.find(r=>r.id===id);const nm=g?g.name:'';
