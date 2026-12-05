@@ -37,7 +37,7 @@ function tierOf(u) {
   return { score, tier: TIERS[i].key, tier_name: TIERS[i].name, next: next ? { name: next.name, min: next.min } : null };
 }
 const pub = u => ({ id: u.id, nick: u.nick, color: u.color, role: u.role, verified: !!u.verified, ...tierOf(u) });
-const U_COLS = 'id,username,nick,color,role,banned,msg_count,active_days,bonus,status,verified';
+const U_COLS = 'id,username,nick,color,role,banned,msg_count,active_days,bonus,status,verified,hide_online,dm_policy';
 
 function auth(req, res, next) {
   const tok = req.cookies.lm; if (!tok) return res.status(401).json({ error: 'auth' });
@@ -82,7 +82,7 @@ app.post('/api/login', (req, res) => {
   startSession(res, u.id); res.json({ ok: true });
 });
 app.post('/api/logout', (req, res) => { if (req.cookies.lm) db.prepare('DELETE FROM lm_sessions WHERE token=?').run(req.cookies.lm); res.clearCookie('lm'); res.json({ ok: true }); });
-app.get('/api/me', auth, (req, res) => { touchDay(req.user); const u = db.prepare(`SELECT ${U_COLS} FROM lm_users WHERE id=?`).get(req.user.id); res.json({ ...pub(u), username: u.username }); });
+app.get('/api/me', auth, (req, res) => { touchDay(req.user); const u = db.prepare(`SELECT ${U_COLS} FROM lm_users WHERE id=?`).get(req.user.id); res.json({ ...pub(u), username: u.username, hide_online: !!u.hide_online, dm_policy: u.dm_policy }); });
 app.get('/api/profile/:id', auth, (req, res) => {
   const u = db.prepare(`SELECT ${U_COLS},bio,created_at FROM lm_users WHERE id=? AND banned=0`).get(Number(req.params.id)); if (!u) return res.status(404).json({ error: 'nf' });
   const online = [...clients.values()].some(c => c.id === u.id);
@@ -110,7 +110,7 @@ app.post('/api/verify', auth, (req, res) => {
 });
 app.get('/api/users', auth, (req, res) => {
   const on = new Set([...clients.values()].map(u => u.id));
-  res.json(db.prepare(`SELECT ${U_COLS} FROM lm_users WHERE banned=0 ORDER BY nick`).all().map(u => ({ ...pub(u), online: on.has(u.id) })));
+  res.json(db.prepare(`SELECT ${U_COLS} FROM lm_users WHERE banned=0 ORDER BY nick`).all().map(u => ({ ...pub(u), online: u.hide_online ? false : on.has(u.id) })));
 });
 
 app.get('/api/leaderboard', auth, (req, res) => {
@@ -171,7 +171,9 @@ app.get('/api/groups/:id/members', auth, (req, res) => {
 });
 app.post('/api/dm', auth, (req, res) => {
   const other = Number(req.body.user_id), me = req.user.id;
-  if (!other || other === me || !db.prepare('SELECT 1 x FROM lm_users WHERE id=? AND banned=0').get(other)) return res.status(422).json({ error: 'user' });
+  const target = db.prepare('SELECT id,dm_policy FROM lm_users WHERE id=? AND banned=0').get(other);
+  if (!other || other === me || !target) return res.status(422).json({ error: 'user' });
+  if (target.dm_policy === 'nobody') return res.status(403).json({ error: 'closed' });
   const [a, b] = me < other ? [me, other] : [other, me];
   let row = db.prepare('SELECT room_id FROM lm_dm WHERE a=? AND b=?').get(a, b);
   if (!row) { const r = db.prepare("INSERT INTO lm_rooms (name,kind) VALUES ('dm','dm')").run(); const id = Number(r.lastInsertRowid); db.prepare('INSERT INTO lm_dm (room_id,a,b) VALUES (?,?,?)').run(id, a, b); row = { room_id: id }; }
@@ -201,7 +203,7 @@ app.get('/api/search', auth, (req, res) => {
   const like = '%' + q.replace(/[%_]/g, m => '\\' + m) + '%';
   const on = new Set([...clients.values()].map(u => u.id));
   const people = db.prepare(`SELECT ${U_COLS} FROM lm_users WHERE banned=0 AND (nick LIKE ? ESCAPE '\\' OR username LIKE ? ESCAPE '\\') ORDER BY nick LIMIT 10`).all(like, like)
-    .map(u => ({ ...pub(u), username: u.username, online: on.has(u.id) }));
+    .map(u => ({ ...pub(u), username: u.username, online: u.hide_online ? false : on.has(u.id) }));
   const myRooms = db.prepare("SELECT id,name,kind FROM lm_rooms WHERE kind='room' OR (kind='group' AND id IN (SELECT room_id FROM lm_members WHERE user_id=?))").all(req.user.id);
   const rooms = myRooms.filter(r => r.name.toLowerCase().includes(q.toLowerCase())).slice(0, 10).map(r => ({ id: r.id, name: r.name, group: r.kind === 'group' }));
   const ids = myRooms.map(r => r.id);
@@ -236,6 +238,13 @@ app.post('/api/rooms/:id/messages', auth, (req, res) => {
   broadcastRoom(rid, { t: 'msg', m }); res.json(m);
 });
 // edit your own message at any time
+// privacy: hide online status, choose who may start a DM
+app.post('/api/privacy', auth, (req, res) => {
+  const hide = req.body.hide_online ? 1 : 0;
+  const pol = req.body.dm_policy === 'nobody' ? 'nobody' : 'all';
+  db.prepare('UPDATE lm_users SET hide_online=?, dm_policy=? WHERE id=?').run(hide, pol, req.user.id);
+  res.json({ hide_online: !!hide, dm_policy: pol });
+});
 app.post('/api/messages/:id/edit', auth, (req, res) => {
   if (limited('ed' + req.user.id, 30, 60000)) return res.status(429).json({ error: 'slow' });
   const m = db.prepare('SELECT * FROM lm_msgs WHERE id=?').get(Number(req.params.id));

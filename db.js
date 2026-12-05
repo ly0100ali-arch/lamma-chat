@@ -33,6 +33,8 @@ for (const q of [
   "ALTER TABLE lm_users ADD COLUMN verified INTEGER NOT NULL DEFAULT 0",
   "ALTER TABLE lm_users ADD COLUMN bio TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE lm_users ADD COLUMN status TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE lm_users ADD COLUMN hide_online INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE lm_users ADD COLUMN dm_policy TEXT NOT NULL DEFAULT 'all'",
   "ALTER TABLE lm_msgs ADD COLUMN edited_at TEXT",
   "ALTER TABLE lm_msgs ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0",
 ]) { try { db.exec(q); } catch (e) {} }
