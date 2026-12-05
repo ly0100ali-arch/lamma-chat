@@ -23,18 +23,22 @@ const audit = (uid, action, detail) => db.prepare('INSERT INTO lm_audit (admin,a
 const today = () => new Date().toISOString().slice(0, 10);
 
 // tiers are earned by activity only: score = messages sent + 10 per active day. Nothing can be bought.
+// every 10 points is one level; the seven tiers are level ranges, bronze first, legend last.
 const TIERS = [
-  { key: 'newbie', min: 0, name: 'جديد' },
-  { key: 'bronze', min: 20, name: 'برونزي' },
-  { key: 'silver', min: 100, name: 'فضي' },
-  { key: 'gold', min: 400, name: 'ذهبي' },
-  { key: 'diamond', min: 1200, name: 'ماسي' },
+  { key: 'bronze', from: 1, to: 5, name: 'برونزي', label: 'مبتدئ' },
+  { key: 'silver', from: 6, to: 10, name: 'فضي', label: 'متفاعل' },
+  { key: 'gold', from: 11, to: 20, name: 'ذهبي', label: 'متميز' },
+  { key: 'platinum', from: 21, to: 30, name: 'بلاتيني', label: '' },
+  { key: 'diamond', from: 31, to: 40, name: 'ماسي', label: '' },
+  { key: 'elite', from: 41, to: 50, name: 'النخبة', label: '' },
+  { key: 'legend', from: 51, to: 99999, name: 'أسطوري', label: '' },
 ];
 function tierOf(u) {
   const score = Math.max(0, (u.msg_count || 0) + 10 * (u.active_days || 0) + (u.bonus || 0));
-  let i = 0; TIERS.forEach((t, k) => { if (score >= t.min) i = k; });
-  const next = TIERS[i + 1];
-  return { score, tier: TIERS[i].key, tier_name: TIERS[i].name, next: next ? { name: next.name, min: next.min } : null };
+  const level = Math.floor(score / 10) + 1;
+  let i = 0; TIERS.forEach((t, k) => { if (level >= t.from) i = k; });
+  const t = TIERS[i], next = TIERS[i + 1];
+  return { score, level, tier: t.key, tier_name: t.name, tier_label: t.label, next: next ? { name: next.name, min: next.from * 10, level: next.from } : null };
 }
 const pub = u => ({ id: u.id, nick: u.nick, color: u.color, role: u.role, verified: !!u.verified, ...tierOf(u) });
 const U_COLS = 'id,username,nick,color,role,banned,msg_count,active_days,bonus,status,verified,hide_online,dm_policy';
@@ -56,6 +60,7 @@ function touchDay(u) { const d = today(); const r = db.prepare('SELECT last_day 
 
 app.get('/healthz', (q, r) => r.send('ok'));
 app.get('/api/config', (q, r) => r.json({ inviteRequired: false, ownerClaimable: !!OWNER_CODE && !db.prepare("SELECT 1 x FROM lm_users WHERE role='owner'").get(), tiers: TIERS }));
+app.get('/api/tiers', auth, (q, r) => r.json(TIERS));
 
 app.post('/api/signup', (req, res) => {
   if (limited('su' + req.ip, 10, 600000) || limited('suall', 60, 3600000)) return res.status(429).json({ error: 'slow' });
@@ -243,7 +248,7 @@ app.post('/api/dm', auth, (req, res) => {
   res.json({ id: row.room_id, ...o, unread: 0 });
 });
 const MSG = 'SELECT m.id,m.room_id,m.user_id,m.body,m.img,m.reply_to,m.created_at,m.edited_at,m.deleted,u.nick,u.color,u.role,u.msg_count,u.active_days,u.bonus,u.verified,r.body rbody,ru.nick rnick FROM lm_msgs m JOIN lm_users u ON u.id=m.user_id LEFT JOIN lm_msgs r ON r.id=m.reply_to LEFT JOIN lm_users ru ON ru.id=r.user_id';
-const shape = m => { const t = tierOf(m); const { msg_count, active_days, bonus, ...rest } = m; return { ...rest, tier: t.tier, tier_name: t.tier_name }; };
+const shape = m => { const t = tierOf(m); const { msg_count, active_days, bonus, ...rest } = m; return { ...rest, tier: t.tier, tier_name: t.tier_name, tier_label: t.tier_label, level: t.level }; };
 const REACTS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 function reactsFor(ids) {
   const out = {}; if (!ids.length) return out;

@@ -41,7 +41,10 @@ button{cursor:pointer}
 .tools{display:flex;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line)}
 .tools button{flex:1;background:var(--panel2);border:0;border-radius:10px;padding:8px 2px;font-size:13px}
 .vf{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:#1d9bf0;color:#fff;font-size:10px;font-weight:800;vertical-align:middle;margin-inline-start:2px}
-.tb{font-size:14px;margin-inline-start:3px}
+.tb{display:inline-flex;align-items:center;gap:2px;margin-inline-start:3px;vertical-align:-2px}
+.tg{display:inline-block;flex:0 0 auto;vertical-align:-2px}
+.tgown{color:#ffd166;font-size:11px;line-height:1}
+.tl{display:inline-flex;align-items:center;gap:5px}
 .pic{display:block;max-width:100%;max-height:260px;border-radius:10px;margin:2px 0 4px;cursor:zoom-in}
 .sheet.big{max-width:420px}
 .lb{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--line)}
@@ -142,7 +145,19 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
 .pill{flex:1;display:flex;align-items:flex-end;gap:4px;background:var(--bg);border:1px solid var(--line);border-radius:23px;padding:4px 8px;min-height:46px;max-width:100%;overflow:hidden}
 .pill:focus-within{border-color:var(--accent)}
 .pill textarea{flex:1;min-width:0;resize:none;max-height:120px;background:none;border:0;outline:none;padding:11px 4px;line-height:1.4;font:inherit;color:inherit}
-.emb{background:none;border:0;font-size:21px;line-height:1;padding:10px 6px;flex:none;opacity:.9}
+.emb{background:none;border:0;color:inherit;line-height:1;padding:10px 4px;flex:none;opacity:.85;display:grid;place-items:center}
+.emb svg{display:block}
+.emb:active{opacity:1}
+.radbtn{background:var(--panel2);border:1px solid var(--line);border-radius:50%;width:40px;height:40px;flex:none;display:grid;place-items:center;color:var(--mute);padding:0;margin-bottom:2px}
+.radbtn svg{width:20px;height:20px;display:block}
+.radbtn.on{color:var(--accent);border-color:var(--accent);background:var(--bg)}
+.eq{display:inline-flex;align-items:flex-end;gap:2px;height:15px;color:var(--accent)}
+.eq i{width:3px;height:6px;background:currentColor;border-radius:1px}
+.radbtn.on .eq i{animation:eqb .85s ease-in-out infinite}
+.eq i:nth-child(2){animation-delay:.12s}.eq i:nth-child(3){animation-delay:.24s}.eq i:nth-child(4){animation-delay:.36s}
+@keyframes eqb{0%,100%{height:5px}50%{height:15px}}
+.rng{width:100%;accent-color:var(--accent)}
+.rst{cursor:pointer}.rst.on{background:var(--panel2)}
 .send.ph{background:var(--panel2);color:var(--text)}
 .send{background:var(--accent);color:var(--accent-ink);border:0;border-radius:50%;width:44px;height:44px;font-weight:800;font-size:20px;flex:none;display:grid;place-items:center}
 .send svg{transform:scaleX(-1)}
@@ -213,9 +228,11 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
   <div class="emo hidden" id="emo"></div>
   <div class="fmt hidden" id="fmtbar"><button type="button" data-f="**">غامق</button><button type="button" data-f="_">مائل</button><button type="button" data-f="~~">مشطوب</button><button type="button" data-f="`">كود</button></div>
   <form class="comp" id="comp">
-   <div class="pill"><textarea id="msg" rows="1" maxlength="1000" placeholder="اكتب هنا..." enterkeyhint="send"></textarea><button type="button" class="emb" id="emobtn" aria-label="إيموجي">🙂</button></div>
    <button class="send" id="sendb" aria-label="إرسال"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button>
+   <button type="button" class="radbtn" id="radb" aria-label="الراديو"></button>
+   <div class="pill"><button type="button" class="emb" id="emobtn" aria-label="إيموجي"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="8.7" cy="9.9" r="1.15" fill="currentColor" stroke="none"/><circle cx="15.3" cy="9.9" r="1.15" fill="currentColor" stroke="none"/><path d="M8.1 14.2a4.7 4.7 0 0 0 7.8 0"/></svg></button><textarea id="msg" rows="1" maxlength="1000" placeholder="اكتب هنا..." enterkeyhint="send"></textarea></div>
    <input type="file" id="file" accept="image/*" class="hidden">
+   <audio id="rad" preload="none"></audio>
   </form>
  </section>
 </div>
@@ -229,7 +246,14 @@ const $=id=>document.getElementById(id);
 const COLORS=['#3b8ef0','#3ddc97','#6ec1ff','#ff8fab','#b69cff','#ffd166','#7ee0d3','#58c9b9'];
 const EMO=['😂','❤️','😍','🔥','👍','😅','🙏','😭','😎','🤣','💔','🎉','👀','😉','🥹','😡','💪','🤝','☕','⚽'];
 const ERR={invite:'كود التوثيق غلط، سيبه فاضي لو مش معاك',owner_code:'كود صاحب الموقع غلط أو اتستخدم قبل كده',username:'اسم المستخدم 3 إلى 20 حرف إنجليزي أو رقم أو _',nick:'الاسم قصير',password:'كلمة السر 6 حروف على الأقل',secret:'الكلمة السرية من 4 حروف على الأقل',nogroup:'اسم المجموعة أو الكلمة السرية غلط',owner:'الخاصية دي لصاحب الموقع بس',nouser:'مفيش عضو بالاسم ده',already:'العضو ده موجود في المجموعة',ownerleave:'صاحب المجموعة ميقدرش يخرج منها',self:'مش ممكن تعمل ده على نفسك',name:'الاسم قصير',muted:'إنت مكتوم مؤقتاً من صاحب الموقع',closed:'التسجيل مقفول حالياً',banned:'الحساب ده موقوف',img:'الصورة كبيرة أو مش مدعومة',taken:'اسم المستخدم محجوز',bad:'اسم المستخدم أو كلمة السر غلط',slow:'استنى شوية وجرّب تاني'};
-const TE={newbie:'',bronze:'🥉',silver:'🥈',gold:'🥇',diamond:'💎'};const tb=u=>(u.role==='owner'?'👑':'')+(TE[u.tier]||'')+(u.verified?'<span class="vf" title="موثّق">✓</span>':'');
+const TGCOL={bronze:'#c07a3e',silver:'#a9b4c2',gold:'#e3b341',platinum:'#58c8d6',diamond:'#6f9dff',elite:'#a97bff',legend:'#ff7a59'};
+const TG=(k,s=13)=>{const c=TGCOL[k];if(!c)return '';return `<svg class="tg" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2 20.2 5.4v6.4c0 5.2-3.5 8.9-8.2 10-4.7-1.1-8.2-4.8-8.2-10V5.4L12 2.2Z" fill="${c}"/><path d="M12 7.3l1.6 3.2 3.5.5-2.6 2.5.6 3.5-3.1-1.6-3.1 1.6.6-3.5-2.6-2.5 3.5-.5L12 7.3Z" fill="#0b1420" fill-opacity=".3"/></svg>`};
+const tb=u=>(u.role==='owner'?'<span class="tgown" title="صاحب الموقع">★</span>':'')+TG(u.tier)+(u.verified?'<span class="vf" title="موثّق">✓</span>':'');
+const tierLine=u=>`<span class="tl">${TG(u.tier,14)}<span>${u.tier_name||''}${u.level?' · المستوى '+u.level:''}</span></span>`;
+// the seven tiers, reachable from the account sheet only
+async function ranksSheet(){let L=[];try{L=await api('/tiers')}catch{}me=await api('/me');
+ sheet(`<h3>🏅 الرتب والمستويات</h3><p class="sub" style="font-size:13px;margin:0 0 6px">كل 10 نقاط مستوى. النقاط بتيجي من الرسايل والأيام اللي بتدخل فيها، ومفيش حاجة بتتشرى.</p>${L.map(t=>`<div class="lb" style="${t.key===me.tier?'background:var(--panel2)':''}"><div class="nm" style="display:flex;align-items:center;gap:6px">${TG(t.key,16)}<span>${t.name}</span>${t.label?'<span class="sub" style="margin:0;font-size:12px">'+t.label+'</span>':''}</div><span class="sub" dir="ltr" style="margin:0;font-size:12px">${t.from}${t.to>1000?'+':'–'+t.to}</span></div>`).join('')}<div class="sub" style="font-size:13px;margin:10px 0 0">إنت دلوقتي: ${tierLine(me)}</div><button class="sm w" id="rkb" style="margin-top:8px">⬅ رجوع</button>${closeX}`);
+ $('rkb').onclick=()=>showMe()}
 let me=null,rooms=[],cur=null,unread={},msgs=[],replyTo=null,es=null,online=[],typers={},signup=false,sel=null,loadingOld=false,noMore=false;
 async function api(p,o={}){const r=await fetch('/api'+p,{method:o.method||'GET',headers:o.body?{'Content-Type':'application/json'}:{},body:o.body?JSON.stringify(o.body):undefined,credentials:'same-origin'});let j={};try{j=await r.json()}catch{}if(!r.ok){const e=new Error(j.error||'x');e.code=j.error;e.status=r.status;throw e}return j}
 const av=(u,c='av')=>`<div class="${c}" ${u.id?`data-u="${u.id}"`:''} style="background:${COLORS[u.color%8]}">${esc([...u.nick][0]||'؟')}</div>`;
@@ -370,7 +394,7 @@ $('mform').onsubmit=async e=>{e.preventDefault();try{const r=await api('/rooms',
 document.addEventListener('click',e=>{const t=e.target.closest('[data-u]');if(t&&me)openProfile(Number(t.dataset.u))});
 async function openProfile(id){if(id===me.id)return showMe();let u;try{u=await api('/profile/'+id)}catch{return}
  const j=u.joined?new Date(u.joined.replace(' ','T')+'Z').toLocaleDateString('ar-EG',{day:'numeric',month:'long',year:'numeric'}):'';const n=u.next;const pct=n?Math.min(100,Math.round(u.score/n.min*100)):100;
- sheet(`<div style="text-align:center">${av(u,'av').replace('class="av"','class="av" style="width:64px;height:64px;font-size:30px;margin:0 auto 6px;background:'+COLORS[u.color%8]+'"').replace(/ data-u="\d+"/,'')}<h3 style="margin:4px 0">${esc(u.nick)} <span class="tb">${tb(u)}</span></h3><div class="sub" style="margin:0">@${esc(u.username)} · ${u.online?'🟢 متصل':'غير متصل'}</div>${u.status?`<div style="margin-top:6px">${esc(u.status)}</div>`:''}</div>
+ sheet(`<div style="text-align:center">${av(u,'av').replace('class="av"','class="av" style="width:64px;height:64px;font-size:30px;margin:0 auto 6px;background:'+COLORS[u.color%8]+'"').replace(/ data-u="\d+"/,'')}<h3 style="margin:4px 0">${esc(u.nick)} <span class="tb">${tb(u)}</span></h3><div class="sub" style="margin:0">@${esc(u.username)} · ${u.online?'🟢 متصل':'غير متصل'}</div><div class="sub" style="margin:2px 0 0;font-size:12px">${tierLine(u)}</div>${u.status?`<div style="margin-top:6px">${esc(u.status)}</div>`:''}</div>
  <div class="sec">نبذة</div><div>${u.bio?esc(u.bio):'<span class="sub">لسه ما كتبش حاجة.</span>'}</div>
  <div class="sec">الرتبة</div><div>${tb(u)} ${u.tier_name}${u.role==='owner'?' · صاحب الموقع':''} · ${u.score} نقطة</div><div class="bar"><div style="width:${pct}%"></div></div>
  <div class="sub" style="font-size:13px;margin:0">انضم ${j}</div>
@@ -474,7 +498,7 @@ async function saved(btn,fn){const old=btn.textContent;btn.disabled=true;
  try{await fn();btn.textContent='✓';btn.classList.add('ok');setTimeout(()=>{btn.textContent=old;btn.classList.remove('ok');btn.disabled=false},1000)}
  catch(e){btn.textContent='✕';btn.classList.add('bad');setTimeout(()=>{btn.textContent=old;btn.classList.remove('bad');btn.disabled=false},1000);throw e}
  await new Promise(r=>setTimeout(r,900));}
-function sheet(html,fn){$('gs').innerHTML=html;sheetFn=fn||null;$('gm').classList.remove('hidden');$('gs').scrollTop=0}
+function sheet(html,fn){$('gs').innerHTML=html;sheetFn=fn||null;$('gs').dataset.k='';$('gm').classList.remove('hidden');$('gs').scrollTop=0}
 $('gm').onclick=e=>{if(e.target===$('gm')){$('gm').classList.add('hidden');sheetFn=null}};
 const closeX='<button class="link xclose" type="button" onclick="document.getElementById(\'gm\').classList.add(\'hidden\')">إغلاق</button>';
 const row=(u,extra='')=>`<div class="lb">${av(u,'av s')}<div class="nm">${esc(u.nick)} <span class="tb">${tb(u)}</span></div>${extra}</div>`;
@@ -482,14 +506,15 @@ async function showLB(){closeSide();const f=async()=>{const L=await api('/leader
 async function showMembers(){closeSide();const f=async()=>{const L=await api('/users');sheet('<h3>👥 الأعضاء</h3>'+L.map(u=>row(u,u.id===me.id?'<span class="sub" style="margin:0">إنت</span>':`<button class="sm" data-dm="${u.id}">💬 رسالة</button>`)+'').join('')+closeX,f);$('gs').querySelectorAll('[data-dm]').forEach(b=>b.onclick=async()=>{const r=await api('/dm',{method:'POST',body:{user_id:Number(b.dataset.dm)}});if(!rooms.find(x=>x.id===r.id))rooms.push({...r,dm:true});$('gm').classList.add('hidden');openRoom(r.id)})};f().catch(()=>{})}
 async function showMe(){closeSide();me=await api('/me');const bio=(await api('/profile/'+me.id)).bio||'';const line=(bio||me.status||'').slice(0,60);
  sheet(`<h3>حسابي</h3>
- <div style="display:flex;align-items:center;gap:10px;margin:2px 0 0"><div class="av" style="width:44px;height:44px;font-size:18px;background:${COLORS[me.color%8]}">${esc([...me.nick][0]||'؟')}</div><div><div style="font-weight:700;font-size:17px">${esc(me.nick)}</div><div class="sub" style="margin:0;font-size:13px" dir="ltr">@${esc(me.username)}</div></div></div>
+ <div style="display:flex;align-items:center;gap:10px;margin:2px 0 0"><div class="av" style="width:44px;height:44px;font-size:18px;background:${COLORS[me.color%8]}">${esc([...me.nick][0]||'؟')}</div><div><div style="font-weight:700;font-size:17px">${esc(me.nick)}</div><div class="sub" style="margin:0;font-size:13px" dir="ltr">@${esc(me.username)}</div><div class="sub" style="margin:2px 0 0;font-size:12px">${tierLine(me)}</div></div></div>
  <div class="sec" style="margin:12px 0 4px">الاسم</div><input class="in" id="pn" maxlength="24" value="${esc(me.nick)}">
  <div class="sec" style="margin:12px 0 4px">نبذة قصيرة</div><input class="in" id="pbio" maxlength="60" value="${esc(line)}">
  <div class="sec" style="margin:12px 0 4px">لون الصورة</div><div class="sw">${COLORS.slice(0,5).map((c,i)=>`<button type="button" data-c="${i}" style="flex:1;height:32px;border-radius:10px;border:${me.color===i?'3px solid var(--text)':'0'};background:${c}"></button>`).join('')}</div>
  <button class="btn" id="psave" style="margin-top:12px">حفظ</button><p class="err" id="pse" style="min-height:0;margin:6px 0 0"></p>
+ <button class="sm w" id="prk" style="margin-top:8px">🏅 الرتب والمستويات</button>
  <button class="sm w" id="pmore" style="margin-top:8px">⚙ إعدادات تانية</button>${closeX}`);
  let col=me.color;$('gs').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{col=Number(b.dataset.c);$('gs').querySelectorAll('[data-c]').forEach(x=>x.style.border='0');b.style.border='3px solid var(--text)'});
- $('pmore').onclick=()=>settingsMore();
+ $('prk').onclick=()=>ranksSheet();$('pmore').onclick=()=>settingsMore();
  $('psave').onclick=async()=>{const E=$('pse');const v=$('pbio').value.trim();E.textContent='';try{await saved($('psave'),()=>api('/me',{method:'POST',body:{nick:$('pn').value,color:col,status:v.slice(0,40),bio:v}}));me=await api('/me');boot2()}catch{E.style.color='var(--danger)';E.textContent='الاسم قصير'}}}
 // one job per screen: changing the password gets its own sheet
 function pwSheet(){sheet(`<h3>تغيير كلمة السر</h3>
@@ -549,6 +574,38 @@ async function showAdmin(){const f=async()=>{const L=await api('/admin/users');s
  q('[data-pg]').forEach(b=>b.onclick=()=>{if(confirm('تمسح كل رسايله في الغرف العامة؟'))api('/admin/users/'+b.dataset.pg+'/purge',{method:'POST'}).then(r=>alert('اتمسح '+r.deleted+' رسالة'))});
  q('[data-r]').forEach(b=>b.onclick=()=>api('/admin/users/'+b.dataset.r,{method:'POST',body:{role:b.dataset.to}}).then(f));
  q('[data-bn]').forEach(b=>b.onclick=()=>api('/users/'+b.dataset.bn+'/ban',{method:'POST',body:{ban:b.dataset.v==='1'}}).then(f))};f().catch(()=>{})}
+// radio: free public arabic streams, plays outside the room view so it keeps going
+const RADIO=[
+ {n:'نجوم إف إم',u:'https://audio.nrpstream.com/listen/nogoumfm/radio.mp3'},
+ {n:'نايل إف إم',u:'https://audio.nrpstream.com/listen/nile_fm/radio.mp3'},
+ {n:'راديو 90 90',u:'https://9090streaming.mobtada.com/9090FMEGYPT'},
+ {n:'راديو صوتك',u:'https://radio.radiosotak.com/sotak_128'},
+ {n:'إذاعة القرآن الكريم من القاهرة',u:'https://stream.radiojar.com/8s5u5tpdtwzuv'},
+ {n:'مشاري العفاسي',u:'https://qurango.net/radio/mishary_alafasi'}];
+let radSt=localStorage.lm_rad||'',radVol=Math.max(0,Math.min(100,Number(localStorage.lm_radvol||80)));
+const RADIOICON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 9.5h16v8.8a1.7 1.7 0 0 1-1.7 1.7H5.7A1.7 1.7 0 0 1 4 18.3V9.5Z"/><path d="M16.8 6 6 9.5"/><circle cx="16.2" cy="14.6" r="1.6"/><path d="M7 14.6h4"/></svg>';
+const radOn=()=>{const a=$('rad');return !!a.src&&!a.paused};
+function drawRad(){const b=$('radb');if(!b)return;const on=radOn();b.classList.toggle('on',on);b.innerHTML=on?'<span class="eq"><i></i><i></i><i></i><i></i></span>':RADIOICON;b.setAttribute('aria-label',on?'الراديو شغال':'الراديو')}
+function radErr(){const e=$('rerr');if(e)e.textContent='المحطة دي مش راضية تشتغل، جرّب محطة تانية';drawRad()}
+function radPlay(){const a=$('rad');if(!radSt){const e=$('rerr');if(e)e.textContent='اختار محطة الأول';return}
+ if(a.getAttribute('src')!==radSt)a.src=radSt;
+ const p=a.play();if(p&&p.catch)p.catch(radErr);drawRad()}
+function radioSheet(){
+ const cur=RADIO.find(r=>r.u===radSt),on=radOn();
+ sheet(`<h3>الراديو</h3><p class="sub" style="font-size:13px;margin:0 0 8px">بث حي ومجاني. بيكمل شغال وانت بتتنقل بين الغرف.</p>
+ <div class="lb" style="gap:8px"><button class="sm w" id="rplay" style="margin:0;width:auto;min-width:92px">${on?'إيقاف مؤقت':'تشغيل'}</button><div class="nm">${cur?esc(cur.n):'مفيش محطة مختارة'}</div></div>
+ <div class="lb" style="display:block"><div class="sub" style="margin:0 0 6px;font-size:12px">الصوت ${radVol}%</div><input class="rng" id="rvol" type="range" min="0" max="100" value="${radVol}"></div>
+ <div class="sec">المحطات</div>${RADIO.map((r,i)=>`<div class="lb rst ${r.u===radSt?'on':''}" data-r="${i}"><div class="nm">${esc(r.n)}</div>${r.u===radSt&&on?'<span class="eq"><i></i><i></i><i></i><i></i></span>':''}</div>`).join('')}
+ <p class="err" id="rerr" style="min-height:0;margin:6px 0 0"></p>${closeX}`);
+ $('gs').dataset.k='radio';
+ $('rplay').onclick=()=>{const a=$('rad');if(a.paused)radPlay();else a.pause();radioSheet()};
+ $('rvol').oninput=e=>{radVol=Number(e.target.value);$('rad').volume=radVol/100;localStorage.lm_radvol=radVol;const l=$('gs').querySelector('.rng')?.previousElementSibling;if(l)l.textContent='الصوت '+radVol+'%'};
+ $('gs').querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{radSt=RADIO[Number(b.dataset.r)].u;localStorage.lm_rad=radSt;$('rad').src=radSt;radPlay();radioSheet()});
+}
+$('radb').onclick=()=>{if($('gs').dataset.k==='radio'&&!$('gm').classList.contains('hidden')){$('gm').classList.add('hidden');return}radioSheet()};
+$('rad').volume=radVol/100;if(radSt)$('rad').src=radSt;
+['playing','pause','ended','error'].forEach(ev=>$('rad').addEventListener(ev,()=>{drawRad();if(ev==='error')radErr();if($('gs').dataset.k==='radio'&&!$('gm').classList.contains('hidden')){const b=$('rplay');if(b)b.textContent=radOn()?'إيقاف مؤقت':'تشغيل'}}));
+drawRad();
 $('b-lb').onclick=showLB;$('b-mem').onclick=showMembers;$('b-me').onclick=showMe;
 // images: resize in the browser, keep it small
 // image picking now lives in the ＋ menu
