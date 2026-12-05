@@ -186,9 +186,8 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
   <div class="emo hidden" id="emo"></div>
   <div class="fmt hidden" id="fmtbar"><button type="button" data-f="**">غامق</button><button type="button" data-f="_">مائل</button><button type="button" data-f="~~">مشطوب</button><button type="button" data-f="`">كود</button></div>
   <form class="comp" id="comp">
-   <button type="button" class="ibtn" id="fmtbtn" aria-label="تنسيق">Aa</button>
    <button type="button" class="ibtn" id="emobtn" aria-label="إيموجي">🙂</button>
-   <button type="button" class="ibtn" id="imgbtn" aria-label="صورة">🖼</button><input type="file" id="file" accept="image/*" class="hidden">
+   <button type="button" class="ibtn" id="plusbtn" aria-label="المزيد">＋</button><input type="file" id="file" accept="image/*" class="hidden">
    <textarea id="msg" rows="1" maxlength="1000" placeholder="اكتب رسالة..." enterkeyhint="send"></textarea>
    <button class="send" id="sendb" aria-label="إرسال"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button>
   </form>
@@ -274,10 +273,12 @@ $('list').onscroll=async()=>{const l=$('list');if(l.scrollTop<40&&!loadingOld&&!
 $('rpx').onclick=()=>{replyTo=null;$('replying').classList.add('hidden')};
 
 let pendingImg=null;
-async function send(){const ta=$('msg');const body=ta.value.trim();const img=pendingImg;if(!body&&!img)return;pendingImg=null;$('imgbtn').style.outline='';ta.value='';grow();const rt=replyTo&&replyTo.id;replyTo=null;$('replying').classList.add('hidden');
+async function send(){const ta=$('msg');const body=ta.value.trim();const img=pendingImg;if(!body&&!img)return;pendingImg=null;$('plusbtn').style.outline='';ta.value='';grow();const rt=replyTo&&replyTo.id;replyTo=null;$('replying').classList.add('hidden');
  try{await api(`/rooms/${cur.id}/messages`,{method:'POST',body:{body,img,reply_to:rt}})}catch(x){ta.value=body;pendingImg=img;grow();alert(x.code==='slow'?'بتبعت بسرعة، استنى شوية':x.code==='img'?ERR.img:'الرسالة ما اتبعتتش، جرّب تاني')}}
 $('comp').onsubmit=e=>{e.preventDefault();send();$('msg').focus()};
-$('fmtbtn').onclick=()=>$('fmtbar').classList.toggle('hidden');
+$('plusbtn').onclick=()=>{sheet(`<h3>المزيد</h3><button class="btn" id="pimg" style="margin-top:4px">🖼 صورة</button><button class="btn" id="pfmt" style="background:var(--panel2);color:var(--text);margin-top:8px">✍️ تنسيق الرسالة</button>${closeX}`);
+ $('pimg').onclick=()=>{$('gm').classList.add('hidden');$('file').click()};
+ $('pfmt').onclick=()=>{$('gm').classList.add('hidden');$('fmtbar').classList.remove('hidden');$('msg').focus()}};
 $('fmtbar').onclick=e=>{const b=e.target.closest('button[data-f]');if(!b)return;const t=$('msg'),m=b.dataset.f,s0=t.selectionStart,e0=t.selectionEnd,v=t.value;
  t.value=v.slice(0,s0)+m+v.slice(s0,e0)+m+v.slice(e0);t.focus();t.selectionStart=s0+m.length;t.selectionEnd=e0+m.length};
 $('msg').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(hover:hover)').matches){e.preventDefault();send()}};
@@ -439,8 +440,8 @@ async function showAdmin(){const f=async()=>{const L=await api('/admin/users');s
  q('[data-bn]').forEach(b=>b.onclick=()=>api('/users/'+b.dataset.bn+'/ban',{method:'POST',body:{ban:b.dataset.v==='1'}}).then(f))};f().catch(()=>{})}
 $('b-lb').onclick=showLB;$('b-mem').onclick=showMembers;$('b-me').onclick=showMe;
 // images: resize in the browser, keep it small
-$('imgbtn').onclick=()=>$('file').click();
-$('file').onchange=()=>{const f=$('file').files[0];$('file').value='';if(!f)return;const im=new Image();im.onload=()=>{let w=im.width,h=im.height;const k=Math.min(1,900/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);let q=.75,d;do{d=c.toDataURL('image/jpeg',q);q-=.1}while(d.length>280000&&q>.2);if(d.length>290000)return alert(ERR.img);pendingImg=d;$('imgbtn').style.outline='3px solid var(--accent)';$('msg').focus()};im.onerror=()=>alert(ERR.img);im.src=URL.createObjectURL(f)};
+// image picking now lives in the ＋ menu
+$('file').onchange=()=>{const f=$('file').files[0];$('file').value='';if(!f)return;const im=new Image();im.onload=()=>{let w=im.width,h=im.height;const k=Math.min(1,900/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);let q=.75,d;do{d=c.toDataURL('image/jpeg',q);q-=.1}while(d.length>280000&&q>.2);if(d.length>290000)return alert(ERR.img);pendingImg=d;$('plusbtn').style.outline='3px solid var(--accent)';$('msg').focus()};im.onerror=()=>alert(ERR.img);im.src=URL.createObjectURL(f)};
 boot();
 </script>
 </body>
