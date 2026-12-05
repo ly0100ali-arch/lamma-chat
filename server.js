@@ -16,6 +16,11 @@ const hits = new Map();
 function limited(key, max, ms) { const n = Date.now(); const a = (hits.get(key) || []).filter(t => n - t < ms); a.push(n); hits.set(key, a); return a.length > max; }
 setInterval(() => { const n = Date.now(); for (const [k, a] of hits) if (!a.some(t => n - t < 600000)) hits.delete(k); }, 300000).unref();
 const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
+// display names may carry ornaments and emoji, but never control characters or the bidi overrides
+// people use to reorder text and fake someone else's name, and never symbols alone.
+const BIDI = /[\u200b-\u200f\u202a-\u202e\u2066-\u2069\u061c\ufeff]/g;
+const nickClean = s => String(s || '').replace(BIDI, '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+const nickOk = s => /[\p{L}\p{N}]/u.test(s);
 const getSet = k => { const r = db.prepare('SELECT v FROM lm_settings WHERE k=?').get(k); return r ? r.v : null; };
 const putSet = (k, v) => db.prepare('INSERT INTO lm_settings (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run(k, String(v));
 const inviteCode = () => getSet('invite') || INVITE;
@@ -83,6 +88,12 @@ const SHOP = [
   { key: 's_bg_violet', tier: 3, kind: 'bg', value: 'violet', name: 'خلفية بنفسجي', price: 800 },
   { key: 's_th_rose', tier: 3, kind: 'theme', value: 'rose', name: 'ثيم وردي', price: 900 },
   { key: 's_fr_leg', tier: 4, kind: 'frame', value: 'legend', name: 'إطار أسطوري', price: 1200 },
+  { key: 'd1', tier: 1, kind: 'deco', value: 'd1', name: 'زخرفة ❦', price: 200 },
+  { key: 'd2', tier: 1, kind: 'deco', value: 'd2', name: 'زخرفة ✦', price: 250 },
+  { key: 'd3', tier: 2, kind: 'deco', value: 'd3', name: 'زخرفة ༺ ༻', price: 300 },
+  { key: 'd4', tier: 2, kind: 'deco', value: 'd4', name: 'زخرفة ✿', price: 300 },
+  { key: 'd5', tier: 2, kind: 'deco', value: 'd5', name: 'زخرفة ★', price: 400 },
+  { key: 'd6', tier: 2, kind: 'deco', value: 'd6', name: 'زخرفة ﴾ ﴿', price: 350 },
   { key: 's_bo_post', tier: 1, kind: 'boost', value: 'post', name: 'تعزيز منشورك', price: 150 },
   { key: 's_bo_group', tier: 1, kind: 'boost', value: 'group', name: 'تعزيز مجموعتك', price: 250 },
 ];
@@ -165,7 +176,8 @@ app.get('/api/tiers', auth, (q, r) => r.json(TIERS));
 
 app.post('/api/signup', (req, res) => {
   if (limited('su' + req.ip, 10, 600000) || limited('suall', 60, 3600000)) return res.status(429).json({ error: 'slow' });
-  const username = clean(req.body.username, 20).toLowerCase(), nick = clean(req.body.nick, 24), pw = String(req.body.password || '');
+  const username = clean(req.body.username, 20).toLowerCase(), nick = nickClean(req.body.nick).slice(0, 24), pw = String(req.body.password || '');
+  if (!nick.length || !nickOk(nick)) return res.status(422).json({ error: 'nick' });
   // the owner role is claimed only with the separate one-time setup code, and only while no owner exists
   const claim = String(req.body.owner_code || '').trim();
   let verified = 0;
@@ -209,7 +221,7 @@ app.get('/api/profile/:id', auth, (req, res) => {
 app.post('/api/me', auth, (req, res) => {
   if (req.body.bio !== undefined) db.prepare('UPDATE lm_users SET bio=? WHERE id=?').run(clean(req.body.bio, 200), req.user.id);
   if (req.body.status !== undefined) db.prepare('UPDATE lm_users SET status=? WHERE id=?').run(clean(req.body.status, 40), req.user.id);
-  const nick = clean(req.body.nick, 24); if (nick.length < 2) return res.status(422).json({ error: 'nick' });
+  const nick = nickClean(req.body.nick).slice(0, 24); if (!nick.length || !nickOk(nick)) return res.status(422).json({ error: 'nick' });
   db.prepare('UPDATE lm_users SET nick=? WHERE id=?').run(nick, req.user.id); if (Number.isInteger(req.body.color)) db.prepare('UPDATE lm_users SET color=? WHERE id=?').run(((req.body.color % 8) + 8) % 8, req.user.id);
   broadcast({ t: 'users' }); res.json({ ok: true });
 });
@@ -473,7 +485,7 @@ app.post('/api/rewards/open', auth, (req, res) => {
 });
 // المتجر: one sheet, categories, one featured item a day, everything paid in coins only
 const STORE_CATS = [
-  { key: 'frame', name: 'إطارات' }, { key: 'name', name: 'ألوان الأسماء' },
+  { key: 'frame', name: 'إطارات' }, { key: 'name', name: 'ألوان الأسماء' }, { key: 'deco', name: 'زخارف الأسماء' },
   { key: 'stickers', name: 'الملصقات' }, { key: 'gift', name: 'الهدايا' },
   { key: 'boost', name: 'تعزيزات' }, { key: 'theme', name: 'ثيمات' }
 ];

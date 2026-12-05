@@ -319,6 +319,9 @@ const EMO=['😂','❤️','😍','🔥','👍','😅','🙏','😭','😎','�
 const ERR={invite:'كود التوثيق غلط، سيبه فاضي لو مش معاك',owner_code:'كود صاحب الموقع غلط أو اتستخدم قبل كده',username:'اسم المستخدم 3 إلى 20 حرف إنجليزي أو رقم أو _',nick:'الاسم قصير',password:'كلمة السر 6 حروف على الأقل',secret:'الكلمة السرية من 4 حروف على الأقل',nogroup:'اسم المجموعة أو الكلمة السرية غلط',owner:'الخاصية دي لصاحب الموقع بس',nouser:'مفيش عضو بالاسم ده',already:'العضو ده موجود في المجموعة',ownerleave:'صاحب المجموعة ميقدرش يخرج منها',self:'مش ممكن تعمل ده على نفسك',name:'الاسم قصير',muted:'إنت مكتوم مؤقتاً من صاحب الموقع',closed:'التسجيل مقفول حالياً',banned:'الحساب ده موقوف',img:'الصورة كبيرة أو مش مدعومة',taken:'اسم المستخدم محجوز',bad:'اسم المستخدم أو كلمة السر غلط',slow:'استنى شوية وجرّب تاني'};
 const TGCOL={bronze:'#c07a3e',silver:'#a9b4c2',gold:'#e3b341',platinum:'#58c8d6',diamond:'#6f9dff',elite:'#a97bff',legend:'#ff7a59'};
 const TG=(k,s=13)=>{const c=TGCOL[k];if(!c)return '';return `<svg class="tg" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2 20.2 5.4v6.4c0 5.2-3.5 8.9-8.2 10-4.7-1.1-8.2-4.8-8.2-10V5.4L12 2.2Z" fill="${c}"/><path d="M12 7.3l1.6 3.2 3.5.5-2.6 2.5.6 3.5-3.1-1.6-3.1 1.6.6-3.5-2.6-2.5 3.5-.5L12 7.3Z" fill="#0b1420" fill-opacity=".3"/></svg>`};
+// decorated display names: the ornament wraps the name the user typed; the name colour colours all of it
+const DECO={d1:['❦ ',' ❦'],d2:['✦ ',' ✦'],d3:['༺ ',' ༻'],d4:['✿ ',' ✿'],d5:['★ ',' ★'],d6:['﴾ ',' ﴿']};
+const nm=u=>{const d=u&&u.cos&&DECO[u.cos.deco];return d?d[0]+(u.nick||'')+d[1]:((u&&u.nick)||'')};
 const tb=u=>{const c=u.cos||{};return (u.role==='owner'?'<span class="tgown" title="صاحب الموقع">★</span>':'')+(c.title?`<span class="ttl">${esc(c.title)}</span>`:TG(u.tier))+(c.badge?`<span class="bdg">${esc(c.badge)}</span>`:'')+(c.ach&&ACHI[c.ach]?`<span class="ach">${ACHS(c.ach,13)}</span>`:'')+(u.verified?'<span class="vf" title="موثّق">✓</span>':'')};
 // level (points) and rank (cosmetic) never grant anything: role is the only permission, and only the admin panel sets it
 const isOwner=()=>!!me&&me.role==='owner', isAdmin=()=>!!me&&['owner','admin'].includes(me.role), isMod=()=>!!me&&['owner','admin','moderator'].includes(me.role);
@@ -374,6 +377,7 @@ async function storeSheet(tab='frame'){
   if(it.kind==='name') return `<span style="width:20px;height:20px;border-radius:50%;background:${esc(it.value)};display:inline-block;flex:none"></span>`;
   if(it.kind==='badge') return `<span style="width:20px;text-align:center;color:var(--accent);font-size:15px">${esc(it.value)}</span>`;
   if(it.kind==='title') return `<span class="ttl">${esc(it.value)}</span>`;
+  if(it.kind==='deco') return `<span style="font-size:13px">${esc(nm({nick:me.nick,cos:{deco:it.value}}))}</span>`;
   if(it.kind==='theme') return `<span style="width:20px;height:20px;border-radius:6px;background:linear-gradient(135deg,var(--accent),#0f1720);display:inline-block;flex:none"></span>`;
   return `<span style="color:var(--accent)">${SIC(it.kind,18)}</span>`;};
  const owned=cur.items.filter(i=>i.owned);
@@ -391,7 +395,7 @@ async function storeSheet(tab='frame'){
  $('gs').querySelectorAll('[data-sg]').forEach(b=>b.onclick=()=>giftPick(Number(b.dataset.sg)));
 }
 async function giftPick(amount){const L=await api('/users');
- sheet(`<h3>هدية ${amount} عملة</h3><p class="sub" style="font-size:12.5px;margin:0 0 8px">اختار مين تبعتهاله. الهدايا بالعملات بس.</p>`+L.filter(u=>u.id!==me.id).map(u=>`<div class="lb">${av(u,'av s')}<div class="nm">${esc(u.nick)} <span class="tb">${tb(u)}</span></div><button class="sm" data-gp="${u.id}">ابعت</button></div>`).join('')+closeX);
+ sheet(`<h3>هدية ${amount} عملة</h3><p class="sub" style="font-size:12.5px;margin:0 0 8px">اختار مين تبعتهاله. الهدايا بالعملات بس.</p>`+L.filter(u=>u.id!==me.id).map(u=>`<div class="lb">${av(u,'av s')}<div class="nm">${esc(nm(u))} <span class="tb">${tb(u)}</span></div><button class="sm" data-gp="${u.id}">ابعت</button></div>`).join('')+closeX);
  $('gs').querySelectorAll('[data-gp]').forEach(b=>b.onclick=async()=>{try{const r=await api('/coins/gift',{method:'POST',body:{user_id:Number(b.dataset.gp),amount}});me=await api('/me');alert('اتبعتت. رصيدك بقى '+r.coins);storeSheet('gift')}catch(x){alert(x.code==='coins'?'رصيدك مش كفاية':'ما اتبعتتش')}});}
 async function coinsSheet(){const C=await api('/coins');
  sheet(`<h3>🧾 سجل العملات</h3><div class="lb"><div class="nm">الرصيد</div><b>${C.balance} عملة</b></div>
@@ -455,7 +459,7 @@ async function boot(){
  if(!me){$('app').classList.add('hidden');$('auth').classList.remove('hidden');setMode(false);return}
  $('auth').classList.add('hidden');$('app').classList.remove('hidden');
  applyCos(me);
- $('meav').outerHTML=av(me,'av s','meav');$('menm').innerHTML=esc(me.nick)+' <span class="tb">'+tb(me)+'</span>';
+ $('meav').outerHTML=av(me,'av s','meav');$('menm').innerHTML=esc(nm(me))+' <span class="tb">'+tb(me)+'</span>';
  await loadRooms();api('/announcement').then(r=>{ann=r.ann;drawAnn()}).catch(()=>{});
  const last=Number(localStorage.lmRoom);openRoom((rooms.find(r=>r.id===last)||rooms[0]).id);
  connect();
@@ -485,7 +489,7 @@ function render(bottom){const l=$('list');const keep=l.scrollHeight-l.scrollTop;
   const mine=m.user_id===me.id;
   if(m.kind==='join'){h+=`<div class="joinline" style="--jc:${TGCOL[m.tier]||'var(--mute)'}"><span>${esc(m.nick)} انضم للمجموعة</span></div>`;continue}
   const isSticker=!m.img&&!m.deleted&&STICKER_RE.test(String(m.body||'').trim());
-  h+=`<div class="row ${mine?'mine':''}" data-id="${m.id}">${mine?'':av(m)}<div class="bub" data-id="${m.id}">${mine?'':`<div class="who" data-u="${m.user_id}" style="color:${(m.cos&&m.cos.name)||COLORS[m.color%8]}">${esc(m.nick)}<span class="tb">${tb(m)}</span></div>`}${m.reply_to?`<div class="rp"><b>${esc(m.rnick||'')}</b> ${esc((m.rbody||'رسالة محذوفة').slice(0,60))}</div>`:''}${m.deleted?'<div class="txt del">الرسالة اتحذفت</div>':`${m.img?`<img class="pic" loading="lazy" src="${m.img}" alt="صورة">`:''}${m.body?(isSticker?`<div class="stk">${m.body}</div>`:`<div class="txt">${linkify(m.body)}</div>`):''}`}${(m.reacts&&m.reacts.length)?`<div class="rxs">${m.reacts.map(x=>`<button type="button" class="rx ${x.u.includes(me.id)?'mine':''}" data-rx="${x.e}">${x.e}<b>${x.u.length}</b></button>`).join('')}</div>`:''}<div class="meta">${tm(m.created_at)}${m.edited_at?' · معدّلة':''}</div><div class="acts"><button data-a="r">رد</button><button data-a="more">⋯</button></div></div></div>`}
+  h+=`<div class="row ${mine?'mine':''}" data-id="${m.id}">${mine?'':av(m)}<div class="bub" data-id="${m.id}">${mine?'':`<div class="who" data-u="${m.user_id}" style="color:${(m.cos&&m.cos.name)||COLORS[m.color%8]}">${esc(nm(m))}<span class="tb">${tb(m)}</span></div>`}${m.reply_to?`<div class="rp"><b>${esc(m.rnick||'')}</b> ${esc((m.rbody||'رسالة محذوفة').slice(0,60))}</div>`:''}${m.deleted?'<div class="txt del">الرسالة اتحذفت</div>':`${m.img?`<img class="pic" loading="lazy" src="${m.img}" alt="صورة">`:''}${m.body?(isSticker?`<div class="stk">${m.body}</div>`:`<div class="txt">${linkify(m.body)}</div>`):''}`}${(m.reacts&&m.reacts.length)?`<div class="rxs">${m.reacts.map(x=>`<button type="button" class="rx ${x.u.includes(me.id)?'mine':''}" data-rx="${x.e}">${x.e}<b>${x.u.length}</b></button>`).join('')}</div>`:''}<div class="meta">${tm(m.created_at)}${m.edited_at?' · معدّلة':''}</div><div class="acts"><button data-a="r">رد</button><button data-a="more">⋯</button></div></div></div>`}
  l.innerHTML=h;if(bottom)l.scrollTop=l.scrollHeight;else l.scrollTop=l.scrollHeight-keep}
 $('list').onclick=async e=>{const chip=e.target.closest('.rx');if(chip){const bub=chip.closest('.bub');return react(Number(bub.dataset.id),chip.dataset.rx)}
  const b=e.target.closest('button[data-a]');const bub=e.target.closest('.bub');
@@ -540,7 +544,7 @@ function connect(){if(es)es.close();es=new EventSource('/api/stream');
  es.onerror=()=>{$('conn').classList.remove('hidden')};
  es.onmessage=ev=>{const d=JSON.parse(ev.data);
   if(d.t==='msg'){const m=d.m;if(!rooms.find(r=>r.id===m.room_id)){loadRooms().then(drawRooms)}
-   if(m.user_id===me.id)api('/me').then(u=>{me=u;$('menm').innerHTML=esc(me.nick)+' <span class="tb">'+tb(me)+'</span>'}).catch(()=>{});
+   if(m.user_id===me.id)api('/me').then(u=>{me=u;$('menm').innerHTML=esc(nm(me))+' <span class="tb">'+tb(me)+'</span>'}).catch(()=>{});
    if(cur&&m.room_id===cur.id&&m.user_id!==me.id&&!document.hidden)api(`/rooms/${cur.id}/read`,{method:'POST'}).catch(()=>{});
    if(cur&&m.room_id===cur.id){const near=$('list').scrollHeight-$('list').scrollTop-$('list').clientHeight<160;if(!msgs.find(x=>x.id===m.id))msgs.push(m);delete typers[m.user_id];drawTyping();render(near||m.user_id===me.id)}
    else{if(m.user_id!==me.id){unread[m.room_id]=(unread[m.room_id]||0)+1;drawRooms()}}
@@ -559,7 +563,7 @@ function connect(){if(es)es.close();es=new EventSource('/api/stream');
 function drawOnline(){$('oncount').textContent='('+online.length+')';$('rcount').textContent=online.length+' متصل'}
 async function onlineSheet(){let L=[];try{L=(await api('/users')).filter(u=>online.some(o=>o.id===u.id))}catch{}
  closeSide();
- sheet(`<h3>متصل الآن (${L.length})</h3>${L.length?L.map(u=>`<div class="lb">${av(u,'av s')}<div class="nm" style="color:${(u.cos&&u.cos.name)||COLORS[u.color%8]}">${esc(u.nick)}<span class="tb">${tb(u)}</span></div>${u.id===me.id?'<span class="sub" style="margin:0;font-size:12px">إنت</span>':`<button class="sm" data-odm="${u.id}">رسالة</button>`}</div>`).join(''):'<p class="sub">محدش متصل غيرك.</p>'}${closeX}`);
+ sheet(`<h3>متصل الآن (${L.length})</h3>${L.length?L.map(u=>`<div class="lb">${av(u,'av s')}<div class="nm" style="color:${(u.cos&&u.cos.name)||COLORS[u.color%8]}">${esc(nm(u))}<span class="tb">${tb(u)}</span></div>${u.id===me.id?'<span class="sub" style="margin:0;font-size:12px">إنت</span>':`<button class="sm" data-odm="${u.id}">رسالة</button>`}</div>`).join(''):'<p class="sub">محدش متصل غيرك.</p>'}${closeX}`);
  $('gs').querySelectorAll('[data-odm]').forEach(b=>b.onclick=async()=>{try{const r=await api('/dm',{method:'POST',body:{user_id:Number(b.dataset.odm)}});if(!rooms.find(x=>x.id===r.id))rooms.push({...r,dm:true});$('gm').classList.add('hidden');openRoom(r.id)}catch{}})}
 $('b-on').onclick=()=>onlineSheet();
 function drawTyping(){const n=Object.values(typers).filter(x=>Date.now()-x.t<4000).map(x=>x.nick);$('typing').textContent=n.length?n.join('، ')+(n.length>1?' بيكتبوا...':' بيكتب...'):''}
@@ -576,7 +580,7 @@ $('mform').onsubmit=async e=>{e.preventDefault();try{const r=await api('/rooms',
 document.addEventListener('click',e=>{const t=e.target.closest('[data-u]');if(t&&me)openProfile(Number(t.dataset.u))});
 async function openProfile(id){if(id===me.id)return showMe();let u;try{u=await api('/profile/'+id)}catch{return}
  const j=u.joined?new Date(u.joined.replace(' ','T')+'Z').toLocaleDateString('ar-EG',{day:'numeric',month:'long',year:'numeric'}):'';const n=u.next;const pct=n?Math.min(100,Math.round(u.score/n.min*100)):100;
- $('gs').style.background=BGS[u.cos&&u.cos.bg]||'';sheet(`<div style="text-align:center"><div style="display:flex;justify-content:center;margin:0 auto 6px;width:64px">${av(u,'av lg').replace(/ data-u="\d+"/,'')}</div><h3 style="margin:4px 0">${esc(u.nick)} <span class="tb">${tb(u)}</span></h3><div class="sub" style="margin:0">@${esc(u.username)} · ${u.online?'🟢 متصل':'غير متصل'}</div><div class="sub" style="margin:2px 0 0;font-size:12px">${tierLine(u)}</div>${u.status?`<div style="margin-top:6px">${esc(u.status)}</div>`:''}</div>
+ $('gs').style.background=BGS[u.cos&&u.cos.bg]||'';sheet(`<div style="text-align:center"><div style="display:flex;justify-content:center;margin:0 auto 6px;width:64px">${av(u,'av lg').replace(/ data-u="\d+"/,'')}</div><h3 style="margin:4px 0">${esc(nm(u))} <span class="tb">${tb(u)}</span></h3><div class="sub" style="margin:0">@${esc(u.username)} · ${u.online?'🟢 متصل':'غير متصل'}</div><div class="sub" style="margin:2px 0 0;font-size:12px">${tierLine(u)}</div>${u.status?`<div style="margin-top:6px">${esc(u.status)}</div>`:''}</div>
  <div class="sec">نبذة</div><div>${u.bio?esc(u.bio):'<span class="sub">لسه ما كتبش حاجة.</span>'}</div>
  <div class="sec">الرتبة</div><div>${tb(u)} ${u.tier_name}${u.role_name&&u.role!=='member'?' · '+u.role_name:''} · ${u.score} نقطة</div><div class="bar"><div style="width:${pct}%"></div></div>
  <div class="sub" style="font-size:13px;margin:0">انضم ${j}</div>
@@ -643,7 +647,7 @@ $('sq').oninput=()=>{clearTimeout(srchT);const q=$('sq').value.trim();if(q.lengt
 $('sq').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const q=$('sq').value.trim();if(q.length>=2)runSearch(q)}};
 async function runSearch(q){let R;try{R=await api('/search?q='+encodeURIComponent(q))}catch{return}
  closeSide();
- const P=R.people.length?'<div class="sec">أشخاص</div>'+R.people.map(u=>`<div class="lb" data-p="${u.id}">${av(u,'av s')}<div class="nm">${esc(u.nick)} <span class="tb">${tb(u)}</span><div style="font-size:12px;color:var(--mute)">@${esc(u.username)}</div></div></div>`).join(''):'';
+ const P=R.people.length?'<div class="sec">أشخاص</div>'+R.people.map(u=>`<div class="lb" data-p="${u.id}">${av(u,'av s')}<div class="nm">${esc(nm(u))} <span class="tb">${tb(u)}</span><div style="font-size:12px;color:var(--mute)">@${esc(u.username)}</div></div></div>`).join(''):'';
  const G=R.rooms.length?'<div class="sec">غرف ومجموعات</div>'+R.rooms.map(r=>`<div class="lb" data-r="${r.id}">${r.group?'🔒 ':'# '}<div class="nm">${esc(r.name)}</div></div>`).join(''):'';
  const M=R.msgs.length?'<div class="sec">رسائل</div>'+R.msgs.map(m=>`<div class="lb" data-m="${m.room_id}" data-mid="${m.id}"><div class="nm"><div style="font-size:12px;color:var(--mute)">${esc(m.nick)} · ${esc(m.room)}</div>${esc(m.body)}</div></div>`).join(''):'';
  sheet(`<h3>🔍 نتائج "${esc(q)}"</h3>${(P+G+M)?P+G+M:'<p class="sub">مفيش نتائج.</p>'}${closeX}`);
@@ -685,14 +689,14 @@ const BGS={gold:'linear-gradient(160deg,#3a2f0e,#0b1420)',diamond:'linear-gradie
 function sheet(html,fn){$('gs').innerHTML=html;sheetFn=fn||null;$('gs').dataset.k='';$('gs').style.background='';$('gm').classList.remove('hidden');$('gs').scrollTop=0}
 $('gm').onclick=e=>{if(e.target===$('gm')){$('gm').classList.add('hidden');sheetFn=null}};
 const closeX='<button class="link xclose" type="button" onclick="document.getElementById(\'gm\').classList.add(\'hidden\')">إغلاق</button>';
-const row=(u,extra='')=>`<div class="lb">${av(u,'av s')}<div class="nm">${esc(u.nick)} <span class="tb">${tb(u)}</span></div>${extra}</div>`;
+const row=(u,extra='')=>`<div class="lb">${av(u,'av s')}<div class="nm">${esc(nm(u))} <span class="tb">${tb(u)}</span></div>${extra}</div>`;
 async function showLB(tab='top'){closeSide();const f=async()=>{
  const tabs=`<div style="display:flex;gap:8px;margin:0 0 10px"><button class="seg ${tab==='top'?'on':''}" data-lt="top">المتصدرين</button><button class="seg ${tab==='rich'?'on':''}" data-lt="rich">قائمة الأثرياء</button></div>`;
  let body='';
  if(tab==='rich'){const L=await api('/rich');
   const mark=r=>r===1?MIS2('crown','#e3b341',19):`<span style="font-weight:800;font-size:15px;color:${r===2?'#a9b4c2':r===3?'#c07a3e':'var(--mute)'}">${r}</span>`;
   body=`<p class="sub" style="font-size:12.5px;margin:0 0 8px">الترتيب بعدد العملات اللي اتصرفت على الهدايا. اللي بيدي أكتر بيطلع فوق.</p>`+
-   (L.map(u=>`<div class="lb"><div class="rk">${mark(u.rank)}</div>${av(u,'av s')}<div class="nm" style="color:${(u.cos&&u.cos.name)||COLORS[u.color%8]}">${esc(u.nick)}<span class="tb">${tb(u)}</span><div style="font-size:11.5px;color:var(--mute)">${esc(u.tier_name||'')}</div></div><div class="sc">${u.spent}</div></div>`).join('')||'<p class="sub" style="margin:0">لسه محدش بعت هدايا. أول واحد يبعت هدية هيبقى أول واحد هنا.</p>');
+   (L.map(u=>`<div class="lb"><div class="rk">${mark(u.rank)}</div>${av(u,'av s')}<div class="nm" style="color:${(u.cos&&u.cos.name)||COLORS[u.color%8]}">${esc(nm(u))}<span class="tb">${tb(u)}</span><div style="font-size:11.5px;color:var(--mute)">${esc(u.tier_name||'')}</div></div><div class="sc">${u.spent}</div></div>`).join('')||'<p class="sub" style="margin:0">لسه محدش بعت هدايا. أول واحد يبعت هدية هيبقى أول واحد هنا.</p>');
  } else {const L=await api('/leaderboard');
   body=`<p class="sub" style="font-size:13px;margin:0 0 8px">النقاط = رسالة بنقطة + 10 نقاط عن كل يوم بتدخل فيه. الرتب بالنشاط بس ومفيش حاجة بتتشترى.</p>`+
    L.map((u,i)=>`<div class="lb"><div class="rk">${i+1}</div>${av(u,'av s')}<div class="nm">${esc(u.nick)} <span class="tb">${tb(u)}</span><div style="font-size:12px;color:var(--mute)">${u.tier_name}</div></div><div class="sc">${u.score}</div></div>`).join('');}
@@ -702,7 +706,7 @@ async function showLB(tab='top'){closeSide();const f=async()=>{
 async function showMembers(){closeSide();const f=async()=>{const L=await api('/users');sheet('<h3>👥 الأعضاء</h3>'+L.map(u=>row(u,u.id===me.id?'<span class="sub" style="margin:0">إنت</span>':`<button class="sm" data-dm="${u.id}">💬 رسالة</button>`)+'').join('')+closeX,f);$('gs').querySelectorAll('[data-dm]').forEach(b=>b.onclick=async()=>{const r=await api('/dm',{method:'POST',body:{user_id:Number(b.dataset.dm)}});if(!rooms.find(x=>x.id===r.id))rooms.push({...r,dm:true});$('gm').classList.add('hidden');openRoom(r.id)})};f().catch(()=>{})}
 async function showMe(){closeSide();me=await api('/me');const bio=(await api('/profile/'+me.id)).bio||'';const line=(bio||me.status||'').slice(0,60);
  sheet(`<h3>حسابي</h3>
- <div style="display:flex;align-items:center;gap:10px;margin:2px 0 0"><label style="cursor:pointer;flex:none" title="غيّر الصورة"><div class="av" style="width:52px;height:52px;font-size:20px;background:${COLORS[me.color%8]}">${me.avatar?`<img src="${esc(me.avatar)}" alt="">`:esc([...me.nick][0]||'؟')}</div><input type="file" accept="image/*" id="avf" style="display:none"></label><div><div style="font-weight:700;font-size:17px">${esc(me.nick)}${me.cos&&me.cos.ach&&ACHI[me.cos.ach]?`<span class="ach">${ACHS(me.cos.ach,14)}</span>`:''}</div><div class="sub" style="margin:0;font-size:13px" dir="ltr">@${esc(me.username)}</div><div class="sub" style="margin:2px 0 0;font-size:12px">${tierLine(me)}</div><div class="coinchip" style="margin-top:2px">${me.unlimited?'∞ عملة':(me.coins||0)+' عملة'}</div></div></div>
+ <div style="display:flex;align-items:center;gap:10px;margin:2px 0 0"><label style="cursor:pointer;flex:none" title="غيّر الصورة"><div class="av" style="width:52px;height:52px;font-size:20px;background:${COLORS[me.color%8]}">${me.avatar?`<img src="${esc(me.avatar)}" alt="">`:esc([...me.nick][0]||'؟')}</div><input type="file" accept="image/*" id="avf" style="display:none"></label><div><div style="font-weight:700;font-size:17px">${esc(nm(me))}${me.cos&&me.cos.ach&&ACHI[me.cos.ach]?`<span class="ach">${ACHS(me.cos.ach,14)}</span>`:''}</div><div class="sub" style="margin:0;font-size:13px" dir="ltr">@${esc(me.username)}</div><div class="sub" style="margin:2px 0 0;font-size:12px">${tierLine(me)}</div><div class="coinchip" style="margin-top:2px">${me.unlimited?'∞ عملة':(me.coins||0)+' عملة'}</div></div></div>
  <div class="sec" style="margin:12px 0 4px">الاسم</div><input class="in" id="pn" maxlength="24" value="${esc(me.nick)}">
  <div class="sec" style="margin:12px 0 4px">نبذة قصيرة</div><input class="in" id="pbio" maxlength="60" value="${esc(line)}">
  <div class="sec" style="margin:12px 0 4px">لون الصورة</div><div class="sw">${COLORS.slice(0,5).map((c,i)=>`<button type="button" data-c="${i}" style="flex:1;height:32px;border-radius:10px;border:${me.color===i?'3px solid var(--text)':'0'};background:${c}"></button>`).join('')}</div>
@@ -752,7 +756,7 @@ async function settingsMore(){me=await api('/me');const n=me.next;const pct=n?Ma
  $('pth').onclick=()=>{const l=document.documentElement.dataset.theme!=='light';document.documentElement.dataset.theme=l?'light':'';localStorage.lmTheme=l?'light':'dark';$('pth').textContent=l?'☀️ الوضع الحالي: فاتح':'🌙 الوضع الحالي: غامق'};
  $('plo').onclick=logout;if($('prep'))$('prep').onclick=showReports;if($('padm'))$('padm').onclick=showHub}
 
-function boot2(){$('menm').innerHTML=esc(me.nick)+' <span class="tb">'+tb(me)+'</span>';const a=$('meav');a.className='av s'+frCls(me);a.style.background=COLORS[me.color%8];a.innerHTML=me.avatar?`<img src="${esc(me.avatar)}" alt="">`:esc([...me.nick][0])}
+function boot2(){$('menm').innerHTML=esc(nm(me))+' <span class="tb">'+tb(me)+'</span>';const a=$('meav');a.className='av s'+frCls(me);a.style.background=COLORS[me.color%8];a.innerHTML=me.avatar?`<img src="${esc(me.avatar)}" alt="">`:esc([...me.nick][0])}
 async function showReports(){const f=async()=>{const L=await api('/reports');sheet('<h3>🚩 البلاغات</h3>'+(L.length?L.map(r=>`<div class="lb" style="display:block"><b>${esc(r.author)}</b> <span class="sub" style="font-size:12px;margin:0">بلّغ ${esc(r.reporter)}</span><div style="margin:4px 0">${esc(r.body.slice(0,200))}</div>${r.reason?`<div class="sub" style="font-size:13px;margin:0">السبب: ${esc(r.reason)}</div>`:''}<div style="display:flex;gap:6px;margin-top:6px"><button class="sm" data-del="${r.msg_id}" data-id="${r.id}">حذف الرسالة</button><button class="sm red" data-ban="${r.author_id}" data-id="${r.id}">حظر العضو</button><button class="sm" data-ok="${r.id}">تجاهل</button></div></div>`).join(''):'<p class="sub">مفيش بلاغات.</p>')+closeX,f);
   const done=id=>api('/reports/'+id+'/resolve',{method:'POST'}).then(f);
   $('gs').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>api('/messages/'+b.dataset.del,{method:'DELETE'}).catch(()=>{}).then(()=>done(b.dataset.id)));
