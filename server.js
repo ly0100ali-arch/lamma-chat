@@ -40,8 +40,88 @@ function tierOf(u) {
   const t = TIERS[i], next = TIERS[i + 1];
   return { score, level, tier: t.key, tier_name: t.name, tier_label: t.label, next: next ? { name: next.name, min: next.from * 10, level: next.from } : null };
 }
-const pub = u => ({ id: u.id, nick: u.nick, color: u.color, role: u.role, verified: !!u.verified, ...tierOf(u) });
-const U_COLS = 'id,username,nick,color,role,banned,msg_count,active_days,bonus,status,verified,hide_online,dm_policy';
+// ---------- rewards: box items unlocked by tier, a coin shop, and wavio coins ----------
+// coins are virtual and stay inside the site: no real money in, no cash out, nothing here costs Ali anything.
+const parseCos = s => { try { return JSON.parse(s || '{}'); } catch { return {}; } };
+const KINDNAME = { frame: 'إطارات', name: 'ألوان الأسماء', bg: 'خلفيات الملف', badge: 'شارات', theme: 'ثيمات المحادثة', title: 'ألقاب', stickers: 'ملصقات' };
+const BOXITEMS = [
+  { key: 'b1r', tier: 1, src: 'rank', kind: 'frame', value: 'bronze', name: 'إطار برونزي' },
+  { key: 'b1c1', tier: 1, src: 'ch1', kind: 'title', value: 'مبتدئ', name: 'لقب مبتدئ' },
+  { key: 'b1c2', tier: 1, src: 'ch2', kind: 'badge', value: '◆', name: 'شارة ◆' },
+  { key: 'b2r', tier: 2, src: 'rank', kind: 'name', value: '#a9b4c2', name: 'لون فضي' },
+  { key: 'b2c1', tier: 2, src: 'ch1', kind: 'frame', value: 'silver', name: 'إطار فضي' },
+  { key: 'b2c2', tier: 2, src: 'ch2', kind: 'title', value: 'متفاعل', name: 'لقب متفاعل' },
+  { key: 'b3r', tier: 3, src: 'rank', kind: 'theme', value: 'gold', name: 'ثيم ذهبي' },
+  { key: 'b3c1', tier: 3, src: 'ch1', kind: 'bg', value: 'gold', name: 'خلفية ذهبية' },
+  { key: 'b3c2', tier: 3, src: 'ch2', kind: 'stickers', value: 'gold', name: 'ملصقات ذهبية' },
+  { key: 'b4r', tier: 4, src: 'rank', kind: 'frame', value: 'platinum', name: 'إطار بلاتيني' },
+  { key: 'b4c1', tier: 4, src: 'ch1', kind: 'name', value: '#58c8d6', name: 'لون بلاتيني' },
+  { key: 'b4c2', tier: 4, src: 'ch2', kind: 'title', value: 'متميز', name: 'لقب متميز' },
+  { key: 'b5r', tier: 5, src: 'rank', kind: 'bg', value: 'diamond', name: 'خلفية ماسية' },
+  { key: 'b5c1', tier: 5, src: 'ch1', kind: 'stickers', value: 'diamond', name: 'ملصقات ماسية' },
+  { key: 'b5c2', tier: 5, src: 'ch2', kind: 'badge', value: '❖', name: 'شارة ❖' },
+  { key: 'b6r', tier: 6, src: 'rank', kind: 'frame', value: 'elite', name: 'إطار النخبة' },
+  { key: 'b6c1', tier: 6, src: 'ch1', kind: 'theme', value: 'elite', name: 'ثيم النخبة' },
+  { key: 'b6c2', tier: 6, src: 'ch2', kind: 'title', value: 'النخبة', name: 'لقب النخبة' },
+  { key: 'b7r', tier: 7, src: 'rank', kind: 'bg', value: 'legend', name: 'خلفية أسطورية' },
+  { key: 'b7c1', tier: 7, src: 'ch1', kind: 'name', value: '#ff7a59', name: 'لون أسطوري' },
+  { key: 'b7c2', tier: 7, src: 'ch2', kind: 'title', value: 'أسطورة', name: 'لقب أسطورة' },
+];
+// a tier unlocks the right to buy; coins are what you pay. two items cost nothing so a new member has something.
+const SHOP = [
+  { key: 's_bd_star', tier: 1, kind: 'badge', value: '★', name: 'شارة ★', price: 0 },
+  { key: 's_ti_rookie', tier: 1, kind: 'title', value: 'عضو جديد', name: 'لقب عضو جديد', price: 0 },
+  { key: 's_ti_friend', tier: 2, kind: 'title', value: 'صاحب', name: 'لقب صاحب', price: 150 },
+  { key: 's_nm_teal', tier: 2, kind: 'name', value: '#7ee0d3', name: 'لون تركواز', price: 200 },
+  { key: 's_bg_slate', tier: 2, kind: 'bg', value: 'slate', name: 'خلفية رمادية', price: 250 },
+  { key: 's_fr_gold', tier: 3, kind: 'frame', value: 'gold', name: 'إطار ذهبي', price: 350 },
+  { key: 's_bd_leaf', tier: 3, kind: 'badge', value: '❁', name: 'شارة ❁', price: 300 },
+  { key: 's_nm_pink', tier: 4, kind: 'name', value: '#ff8fab', name: 'لون وردي', price: 450 },
+  { key: 's_stk_sea', tier: 4, kind: 'stickers', value: 'sea', name: 'ملصقات بحرية', price: 400 },
+  { key: 's_th_sea', tier: 4, kind: 'theme', value: 'sea', name: 'ثيم بحري', price: 500 },
+  { key: 's_fr_dia', tier: 5, kind: 'frame', value: 'diamond', name: 'إطار ماسي', price: 700 },
+  { key: 's_bg_violet', tier: 6, kind: 'bg', value: 'violet', name: 'خلفية بنفسجي', price: 800 },
+  { key: 's_th_rose', tier: 6, kind: 'theme', value: 'rose', name: 'ثيم وردي', price: 900 },
+  { key: 's_fr_leg', tier: 7, kind: 'frame', value: 'legend', name: 'إطار أسطوري', price: 1200 },
+];
+const CHAL = [
+  { tier: 1, ch1: { kind: 'msgs', goal: 10, label: 'ابعت 10 رسايل' }, ch2: { kind: 'days', goal: 2, label: 'ادخل يومين' } },
+  { tier: 2, ch1: { kind: 'msgs', goal: 60, label: 'ابعت 60 رسالة' }, ch2: { kind: 'reacts', goal: 10, label: 'اعمل 10 تفاعلات' } },
+  { tier: 3, ch1: { kind: 'msgs', goal: 150, label: 'ابعت 150 رسالة' }, ch2: { kind: 'days', goal: 7, label: 'ادخل 7 أيام' } },
+  { tier: 4, ch1: { kind: 'msgs', goal: 300, label: 'ابعت 300 رسالة' }, ch2: { kind: 'reacts', goal: 40, label: 'اعمل 40 تفاعل' } },
+  { tier: 5, ch1: { kind: 'msgs', goal: 600, label: 'ابعت 600 رسالة' }, ch2: { kind: 'groups', goal: 2, label: 'خليك عضو في مجموعتين' } },
+  { tier: 6, ch1: { kind: 'msgs', goal: 1000, label: 'ابعت 1000 رسالة' }, ch2: { kind: 'days', goal: 30, label: 'ادخل 30 يوم' } },
+  { tier: 7, ch1: { kind: 'msgs', goal: 2000, label: 'ابعت 2000 رسالة' }, ch2: { kind: 'reacts', goal: 150, label: 'اعمل 150 تفاعل' } },
+];
+const STICKERS = {
+  gold: ['✨', '🌟', '💫', '🪙', '🏅', '🎊'],
+  diamond: ['💎', '🔷', '🫧', '🛡️', '🔹', '❄️'],
+  sea: ['🌊', '🐚', '🐬', '⚓', '🐠', '🫧'],
+};
+const tierIdx = u => TIERS.findIndex(t => t.key === tierOf(u).tier);
+const coinsOf = uid => db.prepare('SELECT COALESCE(SUM(delta),0) s FROM lm_coins WHERE user_id=?').get(uid).s;
+const coinAdd = (uid, delta, reason) => db.prepare('INSERT INTO lm_coins (user_id,delta,reason) VALUES (?,?,?)').run(uid, delta, String(reason).slice(0, 80));
+const coinsToday = uid => db.prepare("SELECT COALESCE(SUM(delta),0) s FROM lm_coins WHERE user_id=? AND delta>0 AND date(created_at)=date('now')").get(uid).s;
+const progressOf = uid => {
+  const u = db.prepare(`SELECT ${U_COLS} FROM lm_users WHERE id=?`).get(uid);
+  return {
+    msgs: u.msg_count || 0, days: u.active_days || 0,
+    reacts: db.prepare('SELECT COUNT(*) n FROM lm_reacts WHERE user_id=?').get(uid).n,
+    groups: db.prepare("SELECT COUNT(*) n FROM lm_members m JOIN lm_rooms r ON r.id=m.room_id WHERE m.user_id=? AND r.kind='group'").get(uid).n,
+  };
+};
+const ownedSet = uid => new Set(db.prepare('SELECT key FROM lm_rewards WHERE user_id=?').all(uid).map(r => r.key));
+// coins from messages: one per message, but never faster than one every 20s and never more than 200 a day.
+const coinStamp = new Map();
+function coinForMessage(uid, kind) {
+  if (kind === 'dm') return;                                  // no earning in DMs, so nobody farms a second account
+  const now = Date.now(), last = coinStamp.get(uid) || 0;
+  if (now - last < 20000) return; coinStamp.set(uid, now);
+  if (coinsToday(uid) >= 200) return;
+  coinAdd(uid, 1, 'رسالة في غرفة');
+}
+const pub = u => ({ id: u.id, nick: u.nick, color: u.color, role: u.role, verified: !!u.verified, cos: parseCos(u.cos), ...tierOf(u) });
+const U_COLS = 'id,username,nick,color,role,banned,msg_count,active_days,bonus,status,verified,hide_online,dm_policy,cos,seen_tier';
 
 function auth(req, res, next) {
   const tok = req.cookies.lm; if (!tok) return res.status(401).json({ error: 'auth' });
@@ -56,7 +136,7 @@ function startSession(res, uid) {
   db.prepare('INSERT INTO lm_sessions (token,user_id) VALUES (?,?)').run(tok, uid);
   res.cookie('lm', tok, { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', maxAge: 90 * 864e5 });
 }
-function touchDay(u) { const d = today(); const r = db.prepare('SELECT last_day FROM lm_users WHERE id=?').get(u.id); if (r && r.last_day !== d) db.prepare('UPDATE lm_users SET last_day=?, active_days=active_days+1 WHERE id=?').run(d, u.id); }
+function touchDay(u) { const d = today(); const r = db.prepare('SELECT last_day FROM lm_users WHERE id=?').get(u.id); if (r && r.last_day !== d) { db.prepare('UPDATE lm_users SET last_day=?, active_days=active_days+1 WHERE id=?').run(d, u.id); coinAdd(u.id, 20, 'يوم نشط'); } }
 
 app.get('/healthz', (q, r) => r.send('ok'));
 app.get('/api/config', (q, r) => r.json({ inviteRequired: false, ownerClaimable: !!OWNER_CODE && !db.prepare("SELECT 1 x FROM lm_users WHERE role='owner'").get(), tiers: TIERS }));
@@ -87,7 +167,19 @@ app.post('/api/login', (req, res) => {
   startSession(res, u.id); res.json({ ok: true });
 });
 app.post('/api/logout', (req, res) => { if (req.cookies.lm) db.prepare('DELETE FROM lm_sessions WHERE token=?').run(req.cookies.lm); res.clearCookie('lm'); res.json({ ok: true }); });
-app.get('/api/me', auth, (req, res) => { touchDay(req.user); const u = db.prepare(`SELECT ${U_COLS} FROM lm_users WHERE id=?`).get(req.user.id); res.json({ ...pub(u), username: u.username, hide_online: !!u.hide_online, dm_policy: u.dm_policy }); });
+app.get('/api/me', auth, (req, res) => {
+  touchDay(req.user);
+  const u = db.prepare(`SELECT ${U_COLS} FROM lm_users WHERE id=?`).get(req.user.id);
+  const idx = tierIdx(u); let up = null;
+  if (idx > (u.seen_tier || 0)) {
+    for (let k = (u.seen_tier || 0) + 1; k <= idx; k++) { const nm = TIERS[k].name; if (!db.prepare('SELECT 1 x FROM lm_coins WHERE user_id=? AND reason=?').get(u.id, 'ترقية رتبة ' + nm)) coinAdd(u.id, 50, 'ترقية رتبة ' + nm); }
+    up = { tier: TIERS[idx].key, name: TIERS[idx].name, key: 'b' + (idx + 1) + 'r' };
+    db.prepare('UPDATE lm_users SET seen_tier=? WHERE id=?').run(idx, u.id);
+  }
+  const owned = ownedSet(u.id), cos = parseCos(u.cos), extra = [];
+  for (const k of owned) { const it = BOXITEMS.find(x => x.key === k) || SHOP.find(x => x.key === k); if (it && it.kind === 'stickers' && STICKERS[it.value]) extra.push(...STICKERS[it.value]); }
+  res.json({ ...pub(u), username: u.username, hide_online: !!u.hide_online, dm_policy: u.dm_policy, coins: coinsOf(u.id), cos, up, stickers: [...new Set(extra)] });
+});
 app.get('/api/profile/:id', auth, (req, res) => {
   const u = db.prepare(`SELECT ${U_COLS},bio,created_at FROM lm_users WHERE id=? AND banned=0`).get(Number(req.params.id)); if (!u) return res.status(404).json({ error: 'nf' });
   const online = [...clients.values()].some(c => c.id === u.id);
@@ -247,8 +339,8 @@ app.post('/api/dm', auth, (req, res) => {
   const o = db.prepare('SELECT id uid,nick name,color FROM lm_users WHERE id=?').get(other);
   res.json({ id: row.room_id, ...o, unread: 0 });
 });
-const MSG = 'SELECT m.id,m.room_id,m.user_id,m.body,m.img,m.reply_to,m.created_at,m.edited_at,m.deleted,u.nick,u.color,u.role,u.msg_count,u.active_days,u.bonus,u.verified,r.body rbody,ru.nick rnick FROM lm_msgs m JOIN lm_users u ON u.id=m.user_id LEFT JOIN lm_msgs r ON r.id=m.reply_to LEFT JOIN lm_users ru ON ru.id=r.user_id';
-const shape = m => { const t = tierOf(m); const { msg_count, active_days, bonus, ...rest } = m; return { ...rest, tier: t.tier, tier_name: t.tier_name, tier_label: t.tier_label, level: t.level }; };
+const MSG = 'SELECT m.id,m.room_id,m.user_id,m.body,m.img,m.reply_to,m.created_at,m.edited_at,m.deleted,u.nick,u.color,u.role,u.msg_count,u.active_days,u.bonus,u.verified,u.cos,r.body rbody,ru.nick rnick FROM lm_msgs m JOIN lm_users u ON u.id=m.user_id LEFT JOIN lm_msgs r ON r.id=m.reply_to LEFT JOIN lm_users ru ON ru.id=r.user_id';
+const shape = m => { const t = tierOf(m); const { msg_count, active_days, bonus, ...rest } = m; return { ...rest, cos: parseCos(rest.cos), tier: t.tier, tier_name: t.tier_name, tier_label: t.tier_label, level: t.level }; };
 const REACTS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 function reactsFor(ids) {
   const out = {}; if (!ids.length) return out;
@@ -302,11 +394,81 @@ app.post('/api/rooms/:id/messages', auth, (req, res) => {
   if (reply && !db.prepare('SELECT 1 x FROM lm_msgs WHERE id=? AND room_id=?').get(reply, rid)) reply = null;
   const r = db.prepare('INSERT INTO lm_msgs (room_id,user_id,body,img,reply_to) VALUES (?,?,?,?,?)').run(rid, req.user.id, body, img, reply);
   db.prepare('UPDATE lm_users SET msg_count=msg_count+1 WHERE id=?').run(req.user.id); touchDay(req.user);
+  coinForMessage(req.user.id, db.prepare('SELECT kind FROM lm_rooms WHERE id=?').get(rid).kind);
   const m = { ...shape(db.prepare(MSG + ' WHERE m.id=?').get(Number(r.lastInsertRowid))), reacts: [] };
   broadcastRoom(rid, { t: 'msg', m }); res.json(m);
 });
 // edit your own message at any time
 // privacy: hide online status, choose who may start a DM
+function rewardsState(uid) {
+  const u = db.prepare(`SELECT ${U_COLS} FROM lm_users WHERE id=?`).get(uid);
+  const t = tierOf(u), idx = tierIdx(u), prog = progressOf(uid), owned = ownedSet(uid), cos = parseCos(u.cos);
+  const reached = tr => idx >= tr - 1;
+  const chal = CHAL.map(c => ({
+    tier: c.tier, tier_name: TIERS[c.tier - 1].name,
+    items: ['ch1', 'ch2'].map(src => {
+      const g = c[src], p = prog[g.kind], key = 'b' + c.tier + (src === 'ch1' ? 'c1' : 'c2');
+      return { key, src, kind: g.kind, label: g.label, goal: g.goal, progress: Math.min(p, g.goal), done: p >= g.goal, opened: owned.has(key), locked: !reached(c.tier) };
+    }),
+  }));
+  const box = (it) => { const c = CHAL[it.tier - 1], g = it.src === 'rank' ? null : c[it.src]; return { key: it.key, tier: it.tier, tier_name: TIERS[it.tier - 1].name, name: it.name, kind: it.kind, src: it.src, owned: owned.has(it.key), ready: !owned.has(it.key) && reached(it.tier) && (it.src === 'rank' || prog[g.kind] >= g.goal) }; };
+  return {
+    coins: coinsOf(uid), tier: t.tier, tier_name: t.tier_name, level: t.level, cos,
+    boxes: BOXITEMS.map(box),
+    challenges: chal,
+    shop: SHOP.map(it => ({ key: it.key, tier: it.tier, tier_name: TIERS[it.tier - 1].name, name: it.name, kind: it.kind, value: it.value, price: it.price, owned: owned.has(it.key), locked: !reached(it.tier), equipped: cos[it.kind] === it.value })),
+    kinds: KINDNAME,
+  };
+}
+app.get('/api/rewards', auth, (req, res) => res.json(rewardsState(req.user.id)));
+app.post('/api/rewards/open', auth, (req, res) => {
+  const it = BOXITEMS.find(x => x.key === String(req.body.key || '')); if (!it) return res.status(404).json({ error: 'nf' });
+  const u = db.prepare(`SELECT ${U_COLS} FROM lm_users WHERE id=?`).get(req.user.id), idx = tierIdx(u);
+  if (idx < it.tier - 1) return res.status(403).json({ error: 'tier' });
+  if (ownedSet(u.id).has(it.key)) return res.status(409).json({ error: 'owned' });
+  if (it.src !== 'rank') { const c = CHAL[it.tier - 1][it.src], p = progressOf(u.id)[c.kind]; if (p < c.goal) return res.status(403).json({ error: 'goal' }); }
+  db.prepare('INSERT INTO lm_rewards (user_id,key) VALUES (?,?)').run(u.id, it.key);
+  if (it.src !== 'rank') { const c = CHAL[it.tier - 1][it.src]; if (!db.prepare('SELECT 1 x FROM lm_coins WHERE user_id=? AND reason=?').get(u.id, 'تحدي ' + c.label)) coinAdd(u.id, 100, 'تحدي ' + c.label); }
+  res.json({ ok: true, item: { key: it.key, kind: it.kind, value: it.value, name: it.name }, coins: coinsOf(u.id) });
+});
+app.post('/api/shop/buy', auth, (req, res) => {
+  const it = SHOP.find(x => x.key === String(req.body.key || '')); if (!it) return res.status(404).json({ error: 'nf' });
+  const u = db.prepare(`SELECT ${U_COLS} FROM lm_users WHERE id=?`).get(req.user.id);
+  if (tierIdx(u) < it.tier - 1) return res.status(403).json({ error: 'tier' });
+  if (ownedSet(u.id).has(it.key)) return res.status(409).json({ error: 'owned' });
+  const bal = coinsOf(u.id); if (bal < it.price) return res.status(402).json({ error: 'coins' });
+  if (it.price > 0) coinAdd(u.id, -it.price, 'شراء ' + it.name);
+  db.prepare('INSERT INTO lm_rewards (user_id,key) VALUES (?,?)').run(u.id, it.key);
+  res.json({ ok: true, coins: coinsOf(u.id) });
+});
+app.post('/api/cosmetics', auth, (req, res) => {
+  const key = String(req.body.key || ''), clear = String(req.body.clear || '');
+  const cos = parseCos(db.prepare('SELECT cos FROM lm_users WHERE id=?').get(req.user.id).cos);
+  if (clear) { if (!KINDNAME[clear]) return res.status(422).json({ error: 'kind' }); delete cos[clear]; }
+  else {
+    const it = BOXITEMS.find(x => x.key === key) || SHOP.find(x => x.key === key); if (!it) return res.status(404).json({ error: 'nf' });
+    if (!ownedSet(req.user.id).has(key)) return res.status(403).json({ error: 'owned' });
+    cos[it.kind] = it.value;
+  }
+  db.prepare('UPDATE lm_users SET cos=? WHERE id=?').run(JSON.stringify(cos), req.user.id);
+  res.json({ ok: true, cos });
+});
+app.get('/api/coins', auth, (req, res) => {
+  const rows = db.prepare('SELECT delta,reason,created_at FROM lm_coins WHERE user_id=? ORDER BY id DESC LIMIT 60').all(req.user.id);
+  res.json({ balance: coinsOf(req.user.id), rows });
+});
+app.post('/api/coins/gift', auth, (req, res) => {
+  const to = Number(req.body.user_id), amount = Math.trunc(Number(req.body.amount));
+  if (!Number.isFinite(amount) || amount < 10 || amount > 500) return res.status(422).json({ error: 'amount' });
+  if (to === req.user.id) return res.status(422).json({ error: 'self' });
+  if (!db.prepare('SELECT 1 x FROM lm_users WHERE id=? AND banned=0').get(to)) return res.status(404).json({ error: 'nf' });
+  if (coinsOf(req.user.id) < amount) return res.status(402).json({ error: 'coins' });
+  const sent = db.prepare("SELECT COALESCE(SUM(-delta),0) s FROM lm_coins WHERE user_id=? AND delta<0 AND reason LIKE 'هدية%' AND date(created_at)=date('now')").get(req.user.id).s;
+  if (sent + amount > 500) return res.status(429).json({ error: 'cap' });
+  const me = db.prepare('SELECT nick FROM lm_users WHERE id=?').get(req.user.id), them = db.prepare('SELECT nick FROM lm_users WHERE id=?').get(to);
+  coinAdd(req.user.id, -amount, 'هدية لـ ' + them.nick); coinAdd(to, amount, 'هدية من ' + me.nick);
+  res.json({ ok: true, coins: coinsOf(req.user.id) });
+});
 app.post('/api/privacy', auth, (req, res) => {
   const hide = req.body.hide_online ? 1 : 0;
   const pol = req.body.dm_policy === 'nobody' ? 'nobody' : 'all';

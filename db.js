@@ -37,6 +37,8 @@ for (const q of [
   "ALTER TABLE lm_users ADD COLUMN dm_policy TEXT NOT NULL DEFAULT 'all'",
   "ALTER TABLE lm_msgs ADD COLUMN edited_at TEXT",
   "ALTER TABLE lm_msgs ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE lm_users ADD COLUMN cos TEXT NOT NULL DEFAULT '{}'",
+  "ALTER TABLE lm_users ADD COLUMN seen_tier INTEGER NOT NULL DEFAULT 0",
 ]) { try { db.exec(q); } catch (e) {} }
 db.exec(`
 CREATE TABLE IF NOT EXISTS lm_reacts (msg_id INTEGER NOT NULL, user_id INTEGER NOT NULL, emoji TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY(msg_id, user_id));
@@ -49,6 +51,9 @@ CREATE TABLE IF NOT EXISTS lm_reads (user_id INTEGER NOT NULL, room_id INTEGER N
 CREATE TABLE IF NOT EXISTS lm_quick (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));
 CREATE TABLE IF NOT EXISTS lm_folders (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, name TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));
 CREATE TABLE IF NOT EXISTS lm_folder_rooms (folder_id INTEGER NOT NULL, room_id INTEGER NOT NULL, PRIMARY KEY(folder_id, room_id));
+CREATE TABLE IF NOT EXISTS lm_rewards (user_id INTEGER NOT NULL, key TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY(user_id,key));
+CREATE TABLE IF NOT EXISTS lm_coins (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, delta INTEGER NOT NULL, reason TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE INDEX IF NOT EXISTS lm_coins_u ON lm_coins(user_id, id);
 CREATE TABLE IF NOT EXISTS lm_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, msg_id INTEGER NOT NULL, reporter INTEGER NOT NULL, reason TEXT, body TEXT, author INTEGER, status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL DEFAULT (datetime('now')));
 `);
 if (!db.prepare("SELECT 1 x FROM lm_rooms WHERE kind='room'").get()) db.prepare("INSERT INTO lm_rooms (name) VALUES ('العامة')").run();
