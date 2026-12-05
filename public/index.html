@@ -42,6 +42,13 @@ button{cursor:pointer}
 .sec{margin:14px 0 4px;color:var(--mute);font-size:13px}
 .sm{background:var(--panel2);border:0;border-radius:9px;padding:6px 12px;font-size:13px}
 .sm.red{color:var(--danger)}
+.ann{display:flex;gap:8px;align-items:center;background:var(--accent);color:var(--accent-ink);padding:8px 12px;font-size:14px;font-weight:600}
+.ann span{flex:1}.ann button{background:none;border:0;color:inherit;font-size:18px}
+.pinbar{display:flex;gap:8px;align-items:center;padding:6px 12px;background:var(--panel);border-bottom:1px solid var(--line);font-size:13px;color:var(--mute)}
+.pinbar span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pinbar b{color:var(--text)}
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:8px 0}
+.stat{background:var(--bg);border-radius:12px;padding:8px 4px;text-align:center}.stat b{display:block;font-size:20px;color:var(--accent)}.stat small{color:var(--mute);font-size:11px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.grid2 .sm{padding:10px 6px}
 /* auth */
 .auth{height:100%;overflow:auto;display:flex;align-items:center;justify-content:center;padding:20px}
 .card{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:26px 22px}
@@ -149,6 +156,8 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
  </aside>
  <section class="main">
   <div class="top"><button class="ibtn menu" id="menu" aria-label="القائمة">☰</button><h1 id="rname"></h1><small id="rcount"></small></div>
+  <div class="ann hidden" id="ann"><span id="anntxt"></span><button id="annx" aria-label="إخفاء">✕</button></div>
+  <div class="pinbar hidden" id="pinbar"><span id="pintxt"></span></div>
   <div class="conn hidden" id="conn">الاتصال انقطع، بنحاول نرجع...</div>
   <div class="list" id="list"></div>
   <div class="typing" id="typing"></div>
@@ -170,11 +179,11 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
 const $=id=>document.getElementById(id);
 const COLORS=['#f5a524','#3ddc97','#6ec1ff','#ff8fab','#b69cff','#ffd166','#7ee0d3','#ff9f68'];
 const EMO=['😂','❤️','😍','🔥','👍','😅','🙏','😭','😎','🤣','💔','🎉','👀','😉','🥹','😡','💪','🤝','☕','⚽'];
-const ERR={invite:'كود الدعوة غلط',owner_code:'كود صاحب الموقع غلط أو اتستخدم قبل كده',username:'اسم المستخدم 3 إلى 20 حرف إنجليزي أو رقم أو _',nick:'الاسم قصير',password:'كلمة السر 6 حروف على الأقل',banned:'الحساب ده موقوف',img:'الصورة كبيرة أو مش مدعومة',taken:'اسم المستخدم محجوز',bad:'اسم المستخدم أو كلمة السر غلط',slow:'استنى شوية وجرّب تاني'};
+const ERR={invite:'كود الدعوة غلط',owner_code:'كود صاحب الموقع غلط أو اتستخدم قبل كده',username:'اسم المستخدم 3 إلى 20 حرف إنجليزي أو رقم أو _',nick:'الاسم قصير',password:'كلمة السر 6 حروف على الأقل',muted:'إنت مكتوم مؤقتاً من صاحب الموقع',closed:'التسجيل مقفول حالياً',banned:'الحساب ده موقوف',img:'الصورة كبيرة أو مش مدعومة',taken:'اسم المستخدم محجوز',bad:'اسم المستخدم أو كلمة السر غلط',slow:'استنى شوية وجرّب تاني'};
 const TE={newbie:'',bronze:'🥉',silver:'🥈',gold:'🥇',diamond:'💎'};const tb=u=>(u.role==='owner'?'👑':'')+(TE[u.tier]||'');
 let me=null,rooms=[],cur=null,unread={},msgs=[],replyTo=null,es=null,online=[],typers={},signup=false,sel=null,loadingOld=false,noMore=false;
 async function api(p,o={}){const r=await fetch('/api'+p,{method:o.method||'GET',headers:o.body?{'Content-Type':'application/json'}:{},body:o.body?JSON.stringify(o.body):undefined,credentials:'same-origin'});let j={};try{j=await r.json()}catch{}if(!r.ok){const e=new Error(j.error||'x');e.code=j.error;e.status=r.status;throw e}return j}
-const av=(u,c='av')=>`<div class="${c}" style="background:${COLORS[u.color%8]}">${esc([...u.nick][0]||'؟')}</div>`;
+const av=(u,c='av')=>`<div class="${c}" ${u.id?`data-u="${u.id}"`:''} style="background:${COLORS[u.color%8]}">${esc([...u.nick][0]||'؟')}</div>`;
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function linkify(s){return esc(s).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener noreferrer" style="color:#8cc8ff">$1</a>')}
 const tm=d=>new Date(d.replace(' ','T')+'Z').toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});
@@ -195,25 +204,29 @@ async function boot(){
  if(!me){$('app').classList.add('hidden');$('auth').classList.remove('hidden');setMode(false);return}
  $('auth').classList.add('hidden');$('app').classList.remove('hidden');
  $('meav').outerHTML=av(me,'av s').replace('class="av s"','class="av s" id="meav"');$('menm').innerHTML=esc(me.nick)+' <span class="tb">'+tb(me)+'</span>';
- await loadRooms();
+ await loadRooms();api('/announcement').then(r=>{ann=r.ann;drawAnn()}).catch(()=>{});
  const last=Number(localStorage.lmRoom);openRoom((rooms.find(r=>r.id===last)||rooms[0]).id);
  connect();
 }
 async function loadRooms(){const R=await api('/rooms');rooms=R.rooms.concat(R.dms.map(d=>({...d,dm:true})));rooms.forEach(r=>{if(r.unread)unread[r.id]=r.unread})}
+function drawPin(){const p=cur&&cur.pin;$('pinbar').classList.toggle('hidden',!p);if(p)$('pintxt').innerHTML='📌 <b>'+esc(p.nick)+'</b> '+esc(p.body||'صورة')}
+let ann=null;function drawAnn(){const on=ann&&String(localStorage.lmAnn)!==String(ann.id);$('ann').classList.toggle('hidden',!on);if(on)$('anntxt').textContent='📢 '+ann.text}
+$('annx').onclick=()=>{localStorage.lmAnn=ann.id;drawAnn()};
 function drawRooms(){const one=r=>`<button class="room ${cur&&cur.id===r.id?'on':''}" data-id="${r.id}"><span class="n">${r.dm?'💬 ':'# '}${esc(r.name)}</span>${unread[r.id]?`<span class="badge">${unread[r.id]}</span>`:''}</button>`;
  const pr=rooms.filter(r=>r.dm);$('rooms').innerHTML='<h2 style="padding:8px 8px 4px">الغرف</h2>'+rooms.filter(r=>!r.dm).map(one).join('')+(pr.length?'<h2 style="padding:12px 8px 4px">رسائل خاصة</h2>'+pr.map(one).join(''):'')+'<button class="room" id="newroom" style="color:var(--accent)">＋ غرفة جديدة</button>';
  $('newroom').onclick=()=>{closeSide();$('modal').classList.remove('hidden');$('mname').value='';$('merr').textContent='';$('mname').focus()};
  $('rooms').querySelectorAll('.room').forEach(b=>b.onclick=()=>{openRoom(Number(b.dataset.id));closeSide()})}
-async function openRoom(id){cur=rooms.find(r=>r.id===id);localStorage.lmRoom=id;unread[id]=0;noMore=false;replyTo=null;$('replying').classList.add('hidden');$('rname').textContent=(cur.dm?'💬 ':'# ')+cur.name;drawRooms();drawTyping();
+async function openRoom(id){cur=rooms.find(r=>r.id===id);localStorage.lmRoom=id;unread[id]=0;noMore=false;replyTo=null;$('replying').classList.add('hidden');$('rname').textContent=(cur.dm?'💬 ':'# ')+cur.name;drawRooms();drawTyping();drawPin();
  $('list').innerHTML='<div class="empty">...</div>';msgs=await api(`/rooms/${id}/messages`);if(!cur||cur.id!==id)return;noMore=msgs.length<50;render(true);api(`/rooms/${id}/read`,{method:'POST'}).catch(()=>{})}
 function render(bottom){const l=$('list');const keep=l.scrollHeight-l.scrollTop;let h='',lastDay='';
  if(!msgs.length)h='<div class="empty">لسه مفيش رسايل. ابدأ إنت 👋</div>';
  for(const m of msgs){const d=dayOf(m.created_at);if(d!==lastDay){h+=`<div class="day">${d}</div>`;lastDay=d}
   const mine=m.user_id===me.id;
-  h+=`<div class="row ${mine?'mine':''}" data-id="${m.id}">${mine?'':av(m)}<div class="bub" data-id="${m.id}">${mine?'':`<div class="who" style="color:${COLORS[m.color%8]}">${esc(m.nick)}<span class="tb">${tb(m)}</span></div>`}${m.reply_to?`<div class="rp"><b>${esc(m.rnick||'')}</b> ${esc((m.rbody||'رسالة محذوفة').slice(0,60))}</div>`:''}${m.img?`<img class="pic" loading="lazy" src="${m.img}" alt="صورة">`:''}${m.body?`<div class="txt">${linkify(m.body)}</div>`:''}<div class="meta">${tm(m.created_at)}</div><div class="acts"><button data-a="r">رد</button>${mine||me.role==='owner'?'<button data-a="d">حذف</button>':''}${mine?'':'<button data-a="p">إبلاغ</button>'}</div></div></div>`}
+  h+=`<div class="row ${mine?'mine':''}" data-id="${m.id}">${mine?'':av(m)}<div class="bub" data-id="${m.id}">${mine?'':`<div class="who" data-u="${m.user_id}" style="color:${COLORS[m.color%8]}">${esc(m.nick)}<span class="tb">${tb(m)}</span></div>`}${m.reply_to?`<div class="rp"><b>${esc(m.rnick||'')}</b> ${esc((m.rbody||'رسالة محذوفة').slice(0,60))}</div>`:''}${m.img?`<img class="pic" loading="lazy" src="${m.img}" alt="صورة">`:''}${m.body?`<div class="txt">${linkify(m.body)}</div>`:''}<div class="meta">${tm(m.created_at)}</div><div class="acts"><button data-a="r">رد</button>${mine||me.role==='owner'?'<button data-a="d">حذف</button>':''}${mine?'':'<button data-a="p">إبلاغ</button>'}${me.role==='owner'&&!cur.dm?'<button data-a="pin">📌 تثبيت</button>':''}</div></div></div>`}
  l.innerHTML=h;if(bottom)l.scrollTop=l.scrollHeight;else l.scrollTop=l.scrollHeight-keep}
 $('list').onclick=async e=>{const b=e.target.closest('button[data-a]');const bub=e.target.closest('.bub');
  if(b){const id=Number(bub.dataset.id);const m=msgs.find(x=>x.id===id);if(b.dataset.a==='r'){replyTo=m;$('rptxt').textContent='رد على '+m.nick+': '+m.body.slice(0,60);$('replying').classList.remove('hidden');$('msg').focus()}
+  else if(b.dataset.a==='pin'){api('/admin/rooms/'+cur.id+'/pin',{method:'POST',body:{msg_id:id}}).catch(()=>alert('ما اتثبتتش'))}
   else if(b.dataset.a==='p'){const why=prompt('سبب البلاغ (اختياري)');if(why!==null)api('/messages/'+id+'/report',{method:'POST',body:{reason:why}}).then(()=>alert('وصل البلاغ لصاحب الموقع')).catch(()=>alert('ما اتبعتش، جرّب تاني'))}
   else if(confirm('تحذف الرسالة؟'))api('/messages/'+id,{method:'DELETE'}).catch(()=>{});return}
  if(e.target.classList.contains('pic')){const w=open();if(w){w.document.write('<meta name=viewport content=width=device-width><body style=margin:0;background:#000><img style=width:100% src='+e.target.src+'>')}return}
@@ -245,6 +258,9 @@ function connect(){if(es)es.close();es=new EventSource('/api/stream');
    if(m.user_id!==me.id&&(document.hidden||(cur&&m.room_id!==cur.id))){notify(m);}}
   else if(d.t==='del'){msgs=msgs.filter(x=>x.id!==d.id);if(cur&&d.room_id===cur.id)render(false)}
   else if(d.t==='room'){if(!rooms.find(r=>r.id===d.room.id)){rooms.push(d.room);drawRooms()}}
+  else if(d.t==='ann'){ann=d.ann;drawAnn()}
+  else if(d.t==='pin'){const r=rooms.find(x=>x.id===d.room_id);if(r){r.pin=d.pin;if(cur&&cur.id===r.id)drawPin()}}
+  else if(d.t==='rooms'){const c=cur&&cur.id;loadRooms().then(()=>{if(!rooms.find(r=>r.id===c))openRoom(rooms[0].id);else{cur=rooms.find(r=>r.id===c);drawRooms();drawPin();$('rname').textContent=(cur.dm?'💬 ':'# ')+cur.name}})}
   else if(d.t==='users'){if(!$('gm').classList.contains('hidden')&&sheetFn)sheetFn()}
   else if(d.t==='presence'){online=d.users;drawOnline()}
   else if(d.t==='typing'){if(cur&&d.room_id===cur.id&&d.id!==me.id){typers[d.id]={nick:d.nick,t:Date.now()};drawTyping()}}}}
@@ -259,6 +275,16 @@ $('menu').onclick=()=>{$('side').classList.add('open');$('scrim').classList.add(
 $('mcancel').onclick=()=>$('modal').classList.add('hidden');
 $('mform').onsubmit=async e=>{e.preventDefault();try{const r=await api('/rooms',{method:'POST',body:{name:$('mname').value}});if(!rooms.find(x=>x.id===r.id))rooms.push(r);$('modal').classList.add('hidden');openRoom(r.id)}catch(x){$('merr').textContent=x.code==='slow'?'استنى شوية':'اسم الغرفة قصير'}};
 
+// profiles: tap any avatar or name
+document.addEventListener('click',e=>{const t=e.target.closest('[data-u]');if(t&&me)openProfile(Number(t.dataset.u))});
+async function openProfile(id){if(id===me.id)return showMe();let u;try{u=await api('/profile/'+id)}catch{return}
+ const j=u.joined?new Date(u.joined.replace(' ','T')+'Z').toLocaleDateString('ar-EG',{day:'numeric',month:'long',year:'numeric'}):'';const n=u.next;const pct=n?Math.min(100,Math.round(u.score/n.min*100)):100;
+ sheet(`<div style="text-align:center">${av(u,'av').replace('class="av"','class="av" style="width:64px;height:64px;font-size:30px;margin:0 auto 6px;background:'+COLORS[u.color%8]+'"').replace(/ data-u="\d+"/,'')}<h3 style="margin:4px 0">${esc(u.nick)} <span class="tb">${tb(u)}</span></h3><div class="sub" style="margin:0">@${esc(u.username)} · ${u.online?'🟢 متصل':'غير متصل'}</div>${u.status?`<div style="margin-top:6px">${esc(u.status)}</div>`:''}</div>
+ <div class="sec">نبذة</div><div>${u.bio?esc(u.bio):'<span class="sub">لسه ما كتبش حاجة.</span>'}</div>
+ <div class="sec">الرتبة</div><div>${tb(u)} ${u.tier_name}${u.role==='owner'?' · صاحب الموقع':''} · ${u.score} نقطة</div><div class="bar"><div style="width:${pct}%"></div></div>
+ <div class="sub" style="font-size:13px;margin:0">انضم ${j}</div>
+ <button class="btn" id="pdm">💬 رسالة خاصة</button>${closeX}`);
+ $('pdm').onclick=async()=>{const r=await api('/dm',{method:'POST',body:{user_id:id}});if(!rooms.find(x=>x.id===r.id))rooms.push({...r,dm:true});$('gm').classList.add('hidden');openRoom(r.id)}}
 // sheets
 let sheetFn=null;
 function sheet(html,fn){$('gs').innerHTML=html;sheetFn=fn||null;$('gm').classList.remove('hidden')}
@@ -267,30 +293,47 @@ const closeX='<button class="link" type="button" onclick="document.getElementByI
 const row=(u,extra='')=>`<div class="lb">${av(u,'av s')}<div class="nm">${esc(u.nick)} <span class="tb">${tb(u)}</span></div>${extra}</div>`;
 async function showLB(){closeSide();const f=async()=>{const L=await api('/leaderboard');sheet('<h3>🏆 المتصدرين</h3><p class="sub" style="font-size:13px;margin:0 0 8px">النقاط = رسالة بنقطة + 10 نقاط عن كل يوم بتدخل فيه. الرتب بالنشاط بس ومفيش حاجة بتتشترى.</p>'+L.map((u,i)=>`<div class="lb"><div class="rk">${['🥇','🥈','🥉'][i]||i+1}</div>${av(u,'av s')}<div class="nm">${esc(u.nick)} <span class="tb">${tb(u)}</span><div style="font-size:12px;color:var(--mute)">${u.tier_name}</div></div><div class="sc">${u.score}</div></div>`).join('')+closeX,f)};f().catch(()=>{})}
 async function showMembers(){closeSide();const f=async()=>{const L=await api('/users');sheet('<h3>👥 الأعضاء</h3>'+L.map(u=>row(u,u.id===me.id?'<span class="sub" style="margin:0">إنت</span>':`<button class="sm" data-dm="${u.id}">💬 رسالة</button>`)+'').join('')+closeX,f);$('gs').querySelectorAll('[data-dm]').forEach(b=>b.onclick=async()=>{const r=await api('/dm',{method:'POST',body:{user_id:Number(b.dataset.dm)}});if(!rooms.find(x=>x.id===r.id))rooms.push({...r,dm:true});$('gm').classList.add('hidden');openRoom(r.id)})};f().catch(()=>{})}
-async function showMe(){closeSide();me=await api('/me');const n=me.next;const pct=n?Math.min(100,Math.round(me.score/n.min*100)):100;
+async function showMe(){closeSide();me=await api('/me');const bio=(await api('/profile/'+me.id)).bio||'';const n=me.next;const pct=n?Math.min(100,Math.round(me.score/n.min*100)):100;
  sheet(`<h3>${esc(me.nick)} <span class="tb">${tb(me)}</span></h3><div class="sub" style="margin:0">@${esc(me.username)} · ${me.tier_name}${me.role==='owner'?' · صاحب الموقع':''}</div>
  <div class="bar"><div style="width:${pct}%"></div></div><div class="sub" style="font-size:13px;margin:0">${me.score} نقطة${n?' · باقي '+(n.min-me.score)+' للرتبة '+n.name:' · وصلت لأعلى رتبة'}</div>
- <div class="sec">الاسم</div><input class="in" id="pn" maxlength="24" value="${esc(me.nick)}"><div style="display:flex;gap:6px;margin-top:8px">${COLORS.map((c,i)=>`<button type="button" data-c="${i}" style="flex:1;height:30px;border-radius:9px;border:${me.color===i?'3px solid var(--text)':'0'};background:${c}"></button>`).join('')}</div>
+ <div class="sec">الاسم</div><input class="in" id="pn" maxlength="24" value="${esc(me.nick)}"><div class="sec">الحالة (سطر قصير)</div><input class="in" id="pst" maxlength="40" value="${esc(me.status||'')}"><div class="sec">نبذة عني</div><textarea class="in" id="pbio" rows="2" maxlength="200">${esc(bio)}</textarea><div style="display:flex;gap:6px;margin-top:8px">${COLORS.map((c,i)=>`<button type="button" data-c="${i}" style="flex:1;height:30px;border-radius:9px;border:${me.color===i?'3px solid var(--text)':'0'};background:${c}"></button>`).join('')}</div>
  <button class="btn" id="psave" style="margin-top:10px">حفظ</button>
  <div class="sec">تغيير كلمة السر</div><input class="in" id="pc" type="password" placeholder="الحالية" autocomplete="current-password"><input class="in" id="pnw" type="password" placeholder="الجديدة (6 على الأقل)" style="margin-top:6px" autocomplete="new-password"><button class="sm" id="ppw" style="margin-top:8px">غيّر</button>
  <p class="err" id="pe" style="min-height:0"></p>
  <div class="sec">المظهر</div><button class="sm" id="pth">${document.documentElement.dataset.theme==='light'?'🌙 غامق':'☀️ فاتح'}</button>
- ${me.role==='owner'?'<div class="sec">الإدارة</div><button class="sm" id="prep">🚩 البلاغات</button> <button class="sm" id="padm">🛠 إدارة الأعضاء</button>':''}
+ ${me.role==='owner'?'<div class="sec">الإدارة</div><button class="sm" id="prep">🚩 البلاغات</button> <button class="sm" id="padm">🛠 لوحة الإدارة</button>':''}
  <button class="btn" id="plo" style="background:var(--panel2);color:var(--danger)">تسجيل الخروج</button>${closeX}`);
  let col=me.color;$('gs').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{col=Number(b.dataset.c);$('gs').querySelectorAll('[data-c]').forEach(x=>x.style.border='0');b.style.border='3px solid var(--text)'});
- $('psave').onclick=async()=>{try{await api('/me',{method:'POST',body:{nick:$('pn').value,color:col}});me=await api('/me');boot2();$('pe').style.color='var(--ok)';$('pe').textContent='اتحفظ'}catch{$('pe').style.color='var(--danger)';$('pe').textContent='الاسم قصير'}};
+ $('psave').onclick=async()=>{try{await api('/me',{method:'POST',body:{nick:$('pn').value,color:col,status:$('pst').value,bio:$('pbio').value}});me=await api('/me');boot2();$('pe').style.color='var(--ok)';$('pe').textContent='اتحفظ'}catch{$('pe').style.color='var(--danger)';$('pe').textContent='الاسم قصير'}};
  $('ppw').onclick=async()=>{try{await api('/password',{method:'POST',body:{current:$('pc').value,password:$('pnw').value}});$('pe').style.color='var(--ok)';$('pe').textContent='اتغيّرت كلمة السر';$('pc').value=$('pnw').value=''}catch(x){$('pe').style.color='var(--danger)';$('pe').textContent=x.code==='password'?ERR.password:'كلمة السر الحالية غلط'}};
  $('pth').onclick=()=>{const l=document.documentElement.dataset.theme!=='light';document.documentElement.dataset.theme=l?'light':'';localStorage.lmTheme=l?'light':'dark';$('pth').textContent=l?'🌙 غامق':'☀️ فاتح'};
- $('plo').onclick=logout;if($('prep')){$('prep').onclick=showReports;$('padm').onclick=showAdmin}}
+ $('plo').onclick=logout;if($('prep')){$('prep').onclick=showReports;$('padm').onclick=showHub}}
 function boot2(){$('menm').innerHTML=esc(me.nick)+' <span class="tb">'+tb(me)+'</span>';$('meav').style.background=COLORS[me.color%8];$('meav').textContent=[...me.nick][0]}
 async function showReports(){const f=async()=>{const L=await api('/reports');sheet('<h3>🚩 البلاغات</h3>'+(L.length?L.map(r=>`<div class="lb" style="display:block"><b>${esc(r.author)}</b> <span class="sub" style="font-size:12px;margin:0">بلّغ ${esc(r.reporter)}</span><div style="margin:4px 0">${esc(r.body.slice(0,200))}</div>${r.reason?`<div class="sub" style="font-size:13px;margin:0">السبب: ${esc(r.reason)}</div>`:''}<div style="display:flex;gap:6px;margin-top:6px"><button class="sm" data-del="${r.msg_id}" data-id="${r.id}">حذف الرسالة</button><button class="sm red" data-ban="${r.author_id}" data-id="${r.id}">حظر العضو</button><button class="sm" data-ok="${r.id}">تجاهل</button></div></div>`).join(''):'<p class="sub">مفيش بلاغات.</p>')+closeX,f);
   const done=id=>api('/reports/'+id+'/resolve',{method:'POST'}).then(f);
   $('gs').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>api('/messages/'+b.dataset.del,{method:'DELETE'}).catch(()=>{}).then(()=>done(b.dataset.id)));
   $('gs').querySelectorAll('[data-ban]').forEach(b=>b.onclick=()=>{if(confirm('تحظر العضو؟'))api('/users/'+b.dataset.ban+'/ban',{method:'POST',body:{ban:true}}).then(()=>done(b.dataset.id))});
   $('gs').querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>done(b.dataset.ok))};f().catch(()=>{})}
-async function showAdmin(){const f=async()=>{const L=await api('/admin/users');sheet('<h3>🛠 إدارة الأعضاء</h3><p class="sub" style="font-size:13px;margin:0 0 6px">النقاط الإضافية بتتجمع مع نقاط النشاط وتحدد الرتبة. تقدر تسيبها بالسالب.</p>'+L.map(u=>`<div class="lb" style="display:block"><b>${esc(u.nick)}</b> <span class="tb">${tb(u)}</span> <span class="sub" style="font-size:12px;margin:0">@${esc(u.username)} · ${u.score} نقطة${u.banned?' · محظور':''}</span><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><input class="in" style="width:90px;padding:6px 8px" type="number" value="${u.bonus}" data-b="${u.id}"><button class="sm" data-sb="${u.id}">حفظ النقاط</button>${u.id===me.id?'':`<button class="sm" data-r="${u.id}" data-to="${u.role==='owner'?'member':'owner'}">${u.role==='owner'?'شيل الأدمن':'خليه أدمن'}</button><button class="sm red" data-bn="${u.id}" data-v="${u.banned?0:1}">${u.banned?'فك الحظر':'حظر'}</button>`}</div></div>`).join('')+closeX,f);
+async function showHub(){const f=async()=>{const s=await api('/admin/stats');const S=(n,l)=>`<div class="stat"><b>${n}</b><small>${l}</small></div>`;
+ sheet(`<h3>🛠 لوحة الإدارة</h3><div class="stats">${S(s.members,'عضو')}${S(s.online,'متصل الآن')}${S(s.activeToday,'نشط النهاردة')}${S(s.msgsToday,'رسائل النهاردة')}${S(s.msgsTotal,'كل الرسائل')}${S(s.openReports,'بلاغات مفتوحة')}</div>
+ <p class="sub" style="font-size:12px;margin:0">الأرقام لرسائل الغرف العامة بس. الرسائل الخاصة مش بتتقرا ولا بتتعد.</p>
+ <div class="grid2"><button class="sm" id="h-mem">👥 الأعضاء والكتم والحظر</button><button class="sm" id="h-rep">🚩 البلاغات (${s.openReports})</button><button class="sm" id="h-rooms">💬 الغرف</button><button class="sm" id="h-log">📜 سجل الإدارة</button><button class="sm" id="h-csv">⬇️ تصدير الأعضاء</button></div>
+ <div class="sec">إعلان للكل</div><textarea class="in" id="h-ann" rows="2" maxlength="300" placeholder="اكتب الإعلان (فاضي = مسح)">${esc(s.announcement)}</textarea><button class="sm" id="h-annb" style="margin-top:6px">نشر</button>
+ <div class="sec">كود الدعوة</div><div class="in" dir="ltr" style="user-select:all">${esc(s.invite||'-')}</div><div class="sub" style="font-size:12px;margin:4px 0">التسجيل ${s.closed?'مقفول':'مفتوح'}</div>
+ <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="sm" id="h-rot">🔄 كود جديد</button><button class="sm ${s.closed?'':'red'}" id="h-cl">${s.closed?'🔓 افتح التسجيل':'🔒 اقفل التسجيل'}</button></div>${closeX}`,f);
+ const $$=id=>$(id);
+ $('h-mem').onclick=showAdmin;$('h-rep').onclick=showReports;$('h-rooms').onclick=showRooms;$('h-log').onclick=showLog;$('h-csv').onclick=()=>{location.href='/api/admin/export.csv'};
+ $('h-annb').onclick=()=>api('/admin/announce',{method:'POST',body:{text:$('h-ann').value}}).then(()=>{alert('اتنشر')}).catch(()=>alert('حصل خطأ'));
+ $('h-rot').onclick=()=>{if(confirm('الكود القديم هيتوقف. نكمل؟'))api('/admin/invite',{method:'POST',body:{action:'rotate'}}).then(f)};
+ $('h-cl').onclick=()=>api('/admin/invite',{method:'POST',body:{action:s.closed?'open':'close'}}).then(f)};f().catch(()=>{})}
+async function showRooms(){const f=async()=>{await loadRooms();const L=rooms.filter(r=>!r.dm);sheet('<h3>💬 الغرف</h3>'+L.map((r,i)=>`<div class="lb"><div class="nm"># ${esc(r.name)}</div><button class="sm" data-rn="${r.id}">تعديل الاسم</button>${i?`<button class="sm red" data-rd="${r.id}">حذف</button>`:''}</div>`).join('')+'<p class="sub" style="font-size:12px">الغرفة الأولى مش بتتحذف. حذف غرفة بيمسح رسايلها.</p><button class="sm" id="rb">⬅ رجوع</button>'+closeX,f);
+ $('rb').onclick=showHub;$('gs').querySelectorAll('[data-rn]').forEach(b=>b.onclick=()=>{const n=prompt('الاسم الجديد');if(n)api('/admin/rooms/'+b.dataset.rn,{method:'POST',body:{name:n}}).then(f).catch(()=>alert('الاسم قصير'))});
+ $('gs').querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>{if(confirm('تحذف الغرفة وكل رسايلها؟'))api('/admin/rooms/'+b.dataset.rd,{method:'DELETE'}).then(f).catch(()=>alert('ما اتحذفتش'))})};f().catch(()=>{})}
+async function showLog(){const L=await api('/admin/audit');sheet('<h3>📜 سجل الإدارة</h3>'+(L.length?L.map(a=>`<div class="lb" style="display:block"><b>${esc(a.action)}</b> <span class="sub" style="font-size:12px;margin:0">${esc(a.nick||'')} · ${tm(a.created_at)} ${dayOf(a.created_at)}</span><div style="font-size:13px;color:var(--mute)">${esc(a.detail||'')}</div></div>`).join(''):'<p class="sub">فاضي.</p>')+'<button class="sm" id="lb2">⬅ رجوع</button>'+closeX);$('lb2').onclick=showHub}
+async function showAdmin(){const f=async()=>{const L=await api('/admin/users');sheet('<h3>🛠 إدارة الأعضاء</h3><p class="sub" style="font-size:13px;margin:0 0 6px">النقاط الإضافية بتتجمع مع نقاط النشاط وتحدد الرتبة. تقدر تسيبها بالسالب.</p>'+L.map(u=>`<div class="lb" style="display:block"><b>${esc(u.nick)}</b> <span class="tb">${tb(u)}</span> <span class="sub" style="font-size:12px;margin:0">@${esc(u.username)} · ${u.score} نقطة${u.banned?' · محظور':''}</span><div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap"><input class="in" style="width:90px;padding:6px 8px" type="number" value="${u.bonus}" data-b="${u.id}"><button class="sm" data-sb="${u.id}">حفظ النقاط</button>${u.id===me.id?'':`<button class="sm" data-r="${u.id}" data-to="${u.role==='owner'?'member':'owner'}">${u.role==='owner'?'شيل الأدمن':'خليه أدمن'}</button><button class="sm red" data-bn="${u.id}" data-v="${u.banned?0:1}">${u.banned?'فك الحظر':'حظر'}</button><button class="sm" data-mu="${u.id}">🔇 كتم</button>`}</div></div>`).join('')+closeX,f);
  const q=s=>$('gs').querySelectorAll(s);
  q('[data-sb]').forEach(b=>b.onclick=()=>api('/admin/users/'+b.dataset.sb,{method:'POST',body:{bonus:Number(q('[data-b="'+b.dataset.sb+'"]')[0].value)}}).then(f).catch(()=>alert('رقم غلط')));
+ q('[data-mu]').forEach(b=>b.onclick=()=>{const m=prompt('الكتم بالدقايق (0 لفك الكتم)','60');if(m!==null)api('/admin/users/'+b.dataset.mu,{method:'POST',body:{mute:Number(m)}}).then(()=>alert('تم')).catch(()=>alert('مينفعش'))});
  q('[data-r]').forEach(b=>b.onclick=()=>api('/admin/users/'+b.dataset.r,{method:'POST',body:{role:b.dataset.to}}).then(f));
  q('[data-bn]').forEach(b=>b.onclick=()=>api('/users/'+b.dataset.bn+'/ban',{method:'POST',body:{ban:b.dataset.v==='1'}}).then(f))};f().catch(()=>{})}
 $('b-lb').onclick=showLB;$('b-mem').onclick=showMembers;$('b-me').onclick=showMe;

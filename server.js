@@ -16,6 +16,10 @@ const hits = new Map();
 function limited(key, max, ms) { const n = Date.now(); const a = (hits.get(key) || []).filter(t => n - t < ms); a.push(n); hits.set(key, a); return a.length > max; }
 setInterval(() => { const n = Date.now(); for (const [k, a] of hits) if (!a.some(t => n - t < 600000)) hits.delete(k); }, 300000).unref();
 const clean = (s, n) => String(s || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, n);
+const getSet = k => { const r = db.prepare('SELECT v FROM lm_settings WHERE k=?').get(k); return r ? r.v : null; };
+const putSet = (k, v) => db.prepare('INSERT INTO lm_settings (k,v) VALUES (?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run(k, String(v));
+const inviteCode = () => getSet('invite') || INVITE;
+const audit = (uid, action, detail) => db.prepare('INSERT INTO lm_audit (admin,action,detail) VALUES (?,?,?)').run(uid, action, String(detail || '').slice(0, 200));
 const today = () => new Date().toISOString().slice(0, 10);
 
 // tiers are earned by activity only: score = messages sent + 10 per active day. Nothing can be bought.
@@ -33,7 +37,7 @@ function tierOf(u) {
   return { score, tier: TIERS[i].key, tier_name: TIERS[i].name, next: next ? { name: next.name, min: next.min } : null };
 }
 const pub = u => ({ id: u.id, nick: u.nick, color: u.color, role: u.role, ...tierOf(u) });
-const U_COLS = 'id,username,nick,color,role,banned,msg_count,active_days,bonus';
+const U_COLS = 'id,username,nick,color,role,banned,msg_count,active_days,bonus,status';
 
 function auth(req, res, next) {
   const tok = req.cookies.lm; if (!tok) return res.status(401).json({ error: 'auth' });
@@ -51,7 +55,7 @@ function startSession(res, uid) {
 function touchDay(u) { const d = today(); const r = db.prepare('SELECT last_day FROM lm_users WHERE id=?').get(u.id); if (r && r.last_day !== d) db.prepare('UPDATE lm_users SET last_day=?, active_days=active_days+1 WHERE id=?').run(d, u.id); }
 
 app.get('/healthz', (q, r) => r.send('ok'));
-app.get('/api/config', (q, r) => r.json({ inviteRequired: !!INVITE, ownerClaimable: !!OWNER_CODE && !db.prepare("SELECT 1 x FROM lm_users WHERE role='owner'").get(), tiers: TIERS }));
+app.get('/api/config', (q, r) => r.json({ inviteRequired: !!inviteCode(), ownerClaimable: !!OWNER_CODE && !db.prepare("SELECT 1 x FROM lm_users WHERE role='owner'").get(), tiers: TIERS }));
 
 app.post('/api/signup', (req, res) => {
   if (limited('su' + req.ip, 10, 600000)) return res.status(429).json({ error: 'slow' });
@@ -61,7 +65,7 @@ app.post('/api/signup', (req, res) => {
   const noOwner = !db.prepare("SELECT 1 x FROM lm_users WHERE role='owner'").get();
   const wantsOwner = !!claim;
   if (wantsOwner) { if (!OWNER_CODE || !noOwner || !sameStr(claim, OWNER_CODE)) return res.status(403).json({ error: 'owner_code' }); }
-  else if (INVITE && String(req.body.invite || '').trim() !== INVITE) return res.status(403).json({ error: 'invite' });
+  else { if (getSet('closed') === '1') return res.status(403).json({ error: 'closed' }); if (inviteCode() && String(req.body.invite || '').trim() !== inviteCode()) return res.status(403).json({ error: 'invite' }); }
   if (!/^[a-z0-9_]{3,20}$/.test(username)) return res.status(422).json({ error: 'username' });
   if (nick.length < 2) return res.status(422).json({ error: 'nick' });
   if (pw.length < 6) return res.status(422).json({ error: 'password' });
@@ -78,7 +82,14 @@ app.post('/api/login', (req, res) => {
 });
 app.post('/api/logout', (req, res) => { if (req.cookies.lm) db.prepare('DELETE FROM lm_sessions WHERE token=?').run(req.cookies.lm); res.clearCookie('lm'); res.json({ ok: true }); });
 app.get('/api/me', auth, (req, res) => { touchDay(req.user); const u = db.prepare(`SELECT ${U_COLS} FROM lm_users WHERE id=?`).get(req.user.id); res.json({ ...pub(u), username: u.username }); });
+app.get('/api/profile/:id', auth, (req, res) => {
+  const u = db.prepare(`SELECT ${U_COLS},bio,created_at FROM lm_users WHERE id=? AND banned=0`).get(Number(req.params.id)); if (!u) return res.status(404).json({ error: 'nf' });
+  const online = [...clients.values()].some(c => c.id === u.id);
+  res.json({ ...pub(u), username: u.username, bio: u.bio, status: u.status, joined: u.created_at, online });
+});
 app.post('/api/me', auth, (req, res) => {
+  if (req.body.bio !== undefined) db.prepare('UPDATE lm_users SET bio=? WHERE id=?').run(clean(req.body.bio, 200), req.user.id);
+  if (req.body.status !== undefined) db.prepare('UPDATE lm_users SET status=? WHERE id=?').run(clean(req.body.status, 40), req.user.id);
   const nick = clean(req.body.nick, 24); if (nick.length < 2) return res.status(422).json({ error: 'nick' });
   db.prepare('UPDATE lm_users SET nick=? WHERE id=?').run(nick, req.user.id); if (Number.isInteger(req.body.color)) db.prepare('UPDATE lm_users SET color=? WHERE id=?').run(((req.body.color % 8) + 8) % 8, req.user.id);
   broadcast({ t: 'users' }); res.json({ ok: true });
@@ -107,12 +118,13 @@ function canAccess(userId, roomId) {
   if (r.kind === 'room') return true;
   return !!db.prepare('SELECT 1 x FROM lm_dm WHERE room_id=? AND (a=? OR b=?)').get(roomId, userId, userId);
 }
+function pinOf(rid) { const r = db.prepare('SELECT pinned FROM lm_rooms WHERE id=?').get(rid); if (!r || !r.pinned) return null; return db.prepare('SELECT m.id,m.body,m.img,u.nick FROM lm_msgs m JOIN lm_users u ON u.id=m.user_id WHERE m.id=?').get(r.pinned) || null; }
 app.get('/api/rooms', auth, (req, res) => {
   const me = req.user.id;
   const rooms = db.prepare("SELECT id,name FROM lm_rooms WHERE kind='room' ORDER BY id").all();
   const dms = db.prepare("SELECT d.room_id id, u.id uid, u.nick name, u.color FROM lm_dm d JOIN lm_users u ON u.id = CASE WHEN d.a=? THEN d.b ELSE d.a END WHERE d.a=? OR d.b=?").all(me, me, me);
   const unread = id => db.prepare('SELECT COUNT(*) c FROM lm_msgs m WHERE m.room_id=? AND m.user_id!=? AND m.id>COALESCE((SELECT last_id FROM lm_reads WHERE user_id=? AND room_id=?),0)').get(id, me, me, id).c;
-  res.json({ rooms: rooms.map(r => ({ ...r, unread: unread(r.id) })), dms: dms.map(d => ({ ...d, unread: unread(d.id) })) });
+  res.json({ rooms: rooms.map(r => ({ ...r, unread: unread(r.id), pin: pinOf(r.id) })), dms: dms.map(d => ({ ...d, unread: unread(d.id) })) });
 });
 app.post('/api/rooms', auth, (req, res) => {
   if (limited('rm' + req.user.id, 10, 3600000)) return res.status(429).json({ error: 'slow' });
@@ -144,6 +156,7 @@ app.post('/api/rooms/:id/read', auth, (req, res) => {
 app.post('/api/rooms/:id/messages', auth, (req, res) => {
   if (limited('ms' + req.user.id, 40, 60000)) return res.status(429).json({ error: 'slow' });
   const rid = Number(req.params.id); if (!canAccess(req.user.id, rid)) return res.status(404).json({ error: 'room' });
+  if (Number(db.prepare('SELECT muted_until m FROM lm_users WHERE id=?').get(req.user.id).m) > Date.now()) return res.status(403).json({ error: 'muted' });
   const body = String(req.body.body || '').replace(/\r/g, '').trim().slice(0, 1000);
   let img = req.body.img ? String(req.body.img) : null;
   if (img && (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(img) || img.length > 300000)) return res.status(422).json({ error: 'img' });
@@ -159,7 +172,8 @@ app.post('/api/rooms/:id/messages', auth, (req, res) => {
 app.delete('/api/messages/:id', auth, (req, res) => {
   const m = db.prepare('SELECT * FROM lm_msgs WHERE id=?').get(Number(req.params.id));
   if (!m || (m.user_id !== req.user.id && req.user.role !== 'owner')) return res.status(404).json({ error: 'nf' });
-  db.prepare('DELETE FROM lm_msgs WHERE id=?').run(m.id); broadcastRoom(m.room_id, { t: 'del', id: m.id, room_id: m.room_id }); res.json({ ok: true });
+  if (m.user_id !== req.user.id) audit(req.user.id, 'حذف رسالة', 'رقم ' + m.id + ' في الغرفة ' + m.room_id);
+  db.prepare('UPDATE lm_rooms SET pinned=NULL WHERE pinned=?').run(m.id); db.prepare('DELETE FROM lm_msgs WHERE id=?').run(m.id); broadcastRoom(m.room_id, { t: 'del', id: m.id, room_id: m.room_id }); res.json({ ok: true });
 });
 app.post('/api/messages/:id/report', auth, (req, res) => {
   if (limited('rp' + req.user.id, 10, 3600000)) return res.status(429).json({ error: 'slow' });
@@ -170,10 +184,10 @@ app.post('/api/messages/:id/report', auth, (req, res) => {
 });
 // owner tools
 app.get('/api/reports', auth, owner, (req, res) => res.json(db.prepare("SELECT r.id,r.msg_id,r.reason,r.body,r.created_at,a.id author_id,a.nick author,a.banned,b.nick reporter FROM lm_reports r JOIN lm_users a ON a.id=r.author JOIN lm_users b ON b.id=r.reporter WHERE r.status='open' ORDER BY r.id DESC LIMIT 50").all()));
-app.post('/api/reports/:id/resolve', auth, owner, (req, res) => { db.prepare("UPDATE lm_reports SET status='closed' WHERE id=?").run(Number(req.params.id)); res.json({ ok: true }); });
+app.post('/api/reports/:id/resolve', auth, owner, (req, res) => { db.prepare("UPDATE lm_reports SET status='closed' WHERE id=?").run(Number(req.params.id)); audit(req.user.id, 'إغلاق بلاغ', 'رقم ' + Number(req.params.id)); res.json({ ok: true }); });
 app.post('/api/users/:id/ban', auth, owner, (req, res) => {
   const id = Number(req.params.id); if (id === req.user.id) return res.status(422).json({ error: 'self' });
-  const ban = req.body.ban ? 1 : 0; db.prepare('UPDATE lm_users SET banned=? WHERE id=?').run(ban, id);
+  const ban = req.body.ban ? 1 : 0; audit(req.user.id, ban ? 'حظر عضو' : 'فك حظر', 'عضو ' + id); db.prepare('UPDATE lm_users SET banned=? WHERE id=?').run(ban, id);
   if (ban) { db.prepare('DELETE FROM lm_sessions WHERE user_id=?').run(id); for (const [r, u] of clients) if (u.id === id) { r.end(); clients.delete(r); } }
   broadcast({ t: 'users' }); res.json({ ok: true });
 });
@@ -183,7 +197,64 @@ app.post('/api/admin/users/:id', auth, owner, (req, res) => {
   const id = Number(req.params.id), t = db.prepare('SELECT id FROM lm_users WHERE id=?').get(id); if (!t) return res.status(404).json({ error: 'nf' });
   if (req.body.bonus !== undefined) { const b = Math.max(-100000, Math.min(100000, Math.trunc(Number(req.body.bonus)))); if (!Number.isFinite(b)) return res.status(422).json({ error: 'bonus' }); db.prepare('UPDATE lm_users SET bonus=? WHERE id=?').run(b, id); }
   if (req.body.role !== undefined) { if (id === req.user.id) return res.status(422).json({ error: 'self' }); if (!['member', 'owner'].includes(req.body.role)) return res.status(422).json({ error: 'role' }); db.prepare('UPDATE lm_users SET role=? WHERE id=?').run(req.body.role, id); }
+  if (req.body.mute !== undefined) {
+    if (id === req.user.id || db.prepare('SELECT role FROM lm_users WHERE id=?').get(id).role === 'owner') return res.status(422).json({ error: 'self' });
+    const mins = Math.max(0, Math.min(60 * 24 * 30, Math.trunc(Number(req.body.mute)) || 0));
+    db.prepare('UPDATE lm_users SET muted_until=? WHERE id=?').run(mins ? Date.now() + mins * 60000 : 0, id); audit(req.user.id, mins ? 'كتم عضو' : 'فك الكتم', 'عضو ' + id + (mins ? ' لمدة ' + mins + ' دقيقة' : ''));
+  }
+  if (req.body.bonus !== undefined) audit(req.user.id, 'تعديل نقاط', 'عضو ' + id + ' إلى ' + req.body.bonus);
+  if (req.body.role !== undefined) audit(req.user.id, 'تغيير صلاحية', 'عضو ' + id + ' إلى ' + req.body.role);
   broadcast({ t: 'users' }); res.json({ ok: true });
+});
+// more admin tools. Private 1:1 chats are never read: only counts of public-room messages are shown.
+app.get('/api/admin/stats', auth, owner, (req, res) => {
+  const c = (q, ...a) => Number(db.prepare(q).get(...a).c);
+  res.json({
+    members: c('SELECT COUNT(*) c FROM lm_users'), banned: c('SELECT COUNT(*) c FROM lm_users WHERE banned=1'),
+    activeToday: c('SELECT COUNT(*) c FROM lm_users WHERE last_day=?', today()), online: new Set([...clients.values()].map(u => u.id)).size,
+    msgsTotal: c("SELECT COUNT(*) c FROM lm_msgs m JOIN lm_rooms r ON r.id=m.room_id WHERE r.kind='room'"),
+    msgsToday: c("SELECT COUNT(*) c FROM lm_msgs m JOIN lm_rooms r ON r.id=m.room_id WHERE r.kind='room' AND date(m.created_at)=date('now')"),
+    rooms: c("SELECT COUNT(*) c FROM lm_rooms WHERE kind='room'"), openReports: c("SELECT COUNT(*) c FROM lm_reports WHERE status='open'"),
+    invite: inviteCode(), closed: getSet('closed') === '1', announcement: getSet('ann_text') || '',
+  });
+});
+app.get('/api/admin/audit', auth, owner, (req, res) => res.json(db.prepare('SELECT a.action,a.detail,a.created_at,u.nick FROM lm_audit a LEFT JOIN lm_users u ON u.id=a.admin ORDER BY a.id DESC LIMIT 60').all()));
+app.get('/api/admin/export.csv', auth, owner, (req, res) => {
+  const q = v => '"' + String(v).replace(/"/g, '""') + '"';
+  const rows = db.prepare(`SELECT ${U_COLS},created_at FROM lm_users ORDER BY id`).all().map(u => { const t = tierOf(u); return [u.id, u.username, u.nick, u.role, u.banned ? 'banned' : 'active', t.score, t.tier_name, u.msg_count, u.active_days, u.created_at].map(q).join(','); });
+  audit(req.user.id, 'تصدير الأعضاء', rows.length + ' عضو');
+  res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="lamma-members.csv"' });
+  res.send('\ufeffid,username,nick,role,status,points,tier,messages,active_days,joined\n' + rows.join('\n') + '\n');
+});
+app.post('/api/admin/invite', auth, owner, (req, res) => {
+  if (req.body.action === 'rotate') { const c = 'lamma-' + crypto.randomBytes(6).toString('hex'); putSet('invite', c); putSet('closed', '0'); audit(req.user.id, 'تغيير كود الدعوة', ''); return res.json({ invite: c, closed: false }); }
+  if (req.body.action === 'close' || req.body.action === 'open') { putSet('closed', req.body.action === 'close' ? '1' : '0'); audit(req.user.id, req.body.action === 'close' ? 'قفل التسجيل' : 'فتح التسجيل', ''); return res.json({ invite: inviteCode(), closed: req.body.action === 'close' }); }
+  res.status(422).json({ error: 'action' });
+});
+app.post('/api/admin/announce', auth, owner, (req, res) => {
+  const text = clean(req.body.text, 300); putSet('ann_text', text); putSet('ann_id', text ? Date.now() : 0);
+  audit(req.user.id, text ? 'إعلان للكل' : 'مسح الإعلان', text.slice(0, 80)); broadcast({ t: 'ann', ann: annOf() }); res.json({ ok: true });
+});
+const annOf = () => { const t = getSet('ann_text'); return t ? { id: Number(getSet('ann_id')), text: t } : null; };
+app.get('/api/announcement', auth, (req, res) => res.json({ ann: annOf() }));
+app.post('/api/admin/rooms/:id', auth, owner, (req, res) => {
+  const id = Number(req.params.id), r = db.prepare("SELECT id FROM lm_rooms WHERE id=? AND kind='room'").get(id); if (!r) return res.status(404).json({ error: 'nf' });
+  const name = clean(req.body.name, 30); if (name.length < 2) return res.status(422).json({ error: 'name' });
+  db.prepare('UPDATE lm_rooms SET name=? WHERE id=?').run(name, id); audit(req.user.id, 'تغيير اسم غرفة', name); broadcast({ t: 'rooms' }); res.json({ ok: true });
+});
+app.delete('/api/admin/rooms/:id', auth, owner, (req, res) => {
+  const id = Number(req.params.id), first = db.prepare("SELECT MIN(id) m FROM lm_rooms WHERE kind='room'").get().m;
+  if (id === first) return res.status(422).json({ error: 'main' });
+  const r = db.prepare("SELECT name FROM lm_rooms WHERE id=? AND kind='room'").get(id); if (!r) return res.status(404).json({ error: 'nf' });
+  db.prepare('DELETE FROM lm_msgs WHERE room_id=?').run(id); db.prepare('DELETE FROM lm_reads WHERE room_id=?').run(id); db.prepare('DELETE FROM lm_rooms WHERE id=?').run(id);
+  audit(req.user.id, 'حذف غرفة', r.name); broadcast({ t: 'rooms' }); res.json({ ok: true });
+});
+app.post('/api/admin/rooms/:id/pin', auth, owner, (req, res) => {
+  const id = Number(req.params.id); if (!db.prepare("SELECT 1 x FROM lm_rooms WHERE id=? AND kind='room'").get(id)) return res.status(404).json({ error: 'nf' });
+  const mid = req.body.msg_id ? Number(req.body.msg_id) : null;
+  if (mid && !db.prepare('SELECT 1 x FROM lm_msgs WHERE id=? AND room_id=?').get(mid, id)) return res.status(404).json({ error: 'nf' });
+  db.prepare('UPDATE lm_rooms SET pinned=? WHERE id=?').run(mid, id); audit(req.user.id, mid ? 'تثبيت رسالة' : 'إلغاء التثبيت', 'غرفة ' + id);
+  broadcast({ t: 'pin', room_id: id, pin: pinOf(id) }); res.json({ ok: true });
 });
 
 // live updates: server-sent events + presence + typing
