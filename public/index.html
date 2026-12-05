@@ -24,6 +24,8 @@ html[data-ct=rose]{--mine:#8a2f52;--theirs:#4a1f30}
 .rw{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 2px;border-bottom:1px solid var(--line);font-size:14px}
 .rw .rws{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px;flex:none}
 .coinchip{font-size:12px;color:var(--mute);font-weight:700}
+.ach{display:inline-flex;vertical-align:-2px;margin-inline-start:3px}
+.achb{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;background:var(--panel2);border:1px solid var(--line);vertical-align:-6px;margin-inline-end:2px}
 .post{border-bottom:1px solid var(--line);padding:10px 0}
 .ph{display:flex;align-items:center;gap:8px}
 .ph .pn{font-weight:700;font-size:14px;display:flex;align-items:center;gap:2px}
@@ -274,7 +276,7 @@ const EMO=['😂','❤️','😍','🔥','👍','😅','🙏','😭','😎','�
 const ERR={invite:'كود التوثيق غلط، سيبه فاضي لو مش معاك',owner_code:'كود صاحب الموقع غلط أو اتستخدم قبل كده',username:'اسم المستخدم 3 إلى 20 حرف إنجليزي أو رقم أو _',nick:'الاسم قصير',password:'كلمة السر 6 حروف على الأقل',secret:'الكلمة السرية من 4 حروف على الأقل',nogroup:'اسم المجموعة أو الكلمة السرية غلط',owner:'الخاصية دي لصاحب الموقع بس',nouser:'مفيش عضو بالاسم ده',already:'العضو ده موجود في المجموعة',ownerleave:'صاحب المجموعة ميقدرش يخرج منها',self:'مش ممكن تعمل ده على نفسك',name:'الاسم قصير',muted:'إنت مكتوم مؤقتاً من صاحب الموقع',closed:'التسجيل مقفول حالياً',banned:'الحساب ده موقوف',img:'الصورة كبيرة أو مش مدعومة',taken:'اسم المستخدم محجوز',bad:'اسم المستخدم أو كلمة السر غلط',slow:'استنى شوية وجرّب تاني'};
 const TGCOL={bronze:'#c07a3e',silver:'#a9b4c2',gold:'#e3b341',platinum:'#58c8d6',diamond:'#6f9dff',elite:'#a97bff',legend:'#ff7a59'};
 const TG=(k,s=13)=>{const c=TGCOL[k];if(!c)return '';return `<svg class="tg" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2 20.2 5.4v6.4c0 5.2-3.5 8.9-8.2 10-4.7-1.1-8.2-4.8-8.2-10V5.4L12 2.2Z" fill="${c}"/><path d="M12 7.3l1.6 3.2 3.5.5-2.6 2.5.6 3.5-3.1-1.6-3.1 1.6.6-3.5-2.6-2.5 3.5-.5L12 7.3Z" fill="#0b1420" fill-opacity=".3"/></svg>`};
-const tb=u=>{const c=u.cos||{};return (u.role==='owner'?'<span class="tgown" title="صاحب الموقع">★</span>':'')+(c.title?`<span class="ttl">${esc(c.title)}</span>`:TG(u.tier))+(c.badge?`<span class="bdg">${esc(c.badge)}</span>`:'')+(u.verified?'<span class="vf" title="موثّق">✓</span>':'')};
+const tb=u=>{const c=u.cos||{};return (u.role==='owner'?'<span class="tgown" title="صاحب الموقع">★</span>':'')+(c.title?`<span class="ttl">${esc(c.title)}</span>`:TG(u.tier))+(c.badge?`<span class="bdg">${esc(c.badge)}</span>`:'')+(c.ach&&ACHI[c.ach]?`<span class="ach">${ACHS(c.ach,13)}</span>`:'')+(u.verified?'<span class="vf" title="موثّق">✓</span>':'')};
 const tierLine=u=>`<span class="tl">${TG(u.tier,14)}<span>${u.tier_name||''}${u.level?' · المستوى '+u.level:''}</span></span>`;
 // the seven tiers, reachable from the account sheet only
 async function ranksSheet(){let L=[];try{L=await api('/tiers')}catch{}me=await api('/me');let R=null;try{R=await api('/rewards')}catch{}
@@ -285,6 +287,13 @@ async function ranksSheet(){let L=[];try{L=await api('/tiers')}catch{}me=await a
  <div class="sub" style="font-size:13px;margin:10px 0 0">إنت دلوقتي: ${tierLine(me)}</div><button class="sm w" id="rkb" style="margin-top:8px">⬅ رجوع</button>${closeX}`);
  $('rkb').onclick=()=>showMe();
  $('gs').querySelectorAll('[data-cb]').forEach(b=>b.onclick=async()=>{try{const r=await api('/rewards/open',{method:'POST',body:{key:b.dataset.cb}});me=await api('/me');alert('جالك '+r.item.name);ranksSheet()}catch(x){alert(x.code==='goal'?'التحدي لسه ما خلصش':'ما اتفتحش')}})}
+// achievements: earned by behaviour only, never bought, never a permission
+async function achSheet(){const A=await api('/achievements');me=await api('/me');
+ sheet(`<h3>الأوسمة</h3><p class="sub" style="font-size:12px;margin:0 0 8px">الأوسمة بتتجاب من النشاط بس. مفيش شراء، ومش بتدي أي صلاحية إدارة.</p>
+ ${A.list.map(a=>`<div class="rw" style="align-items:flex-start"><span style="flex:1"><b><span class="achb">${ACHS(a.key,16)}</span> ${esc(a.name)}</b><div class="sub" style="font-size:11.5px;margin:2px 0 0">${esc(a.desc)}</div><div class="bar" style="margin-top:5px;height:5px"><div style="width:${Math.round(a.progress/a.goal*100)}%"></div></div></span><span class="rws">${a.earned?(A.equipped===a.key?'<span style="color:var(--ok)">ظاهر</span>':`<button class="sm" data-aq="${a.key}">اعرضه</button>`):a.progress+'/'+a.goal}</span></div>`).join('')}
+ ${A.equipped?'<button class="sm w" id="aoff" style="margin-top:10px">شيل الوسام من جنب الاسم</button>':''}${closeX}`);
+ $('gs').querySelectorAll('[data-aq]').forEach(b=>b.onclick=async()=>{try{await api('/achievements/equip',{method:'POST',body:{key:b.dataset.aq}});me=await api('/me');boot2();if(cur)openRoom(cur.id);achSheet()}catch{alert('ما اتظبطش')}});
+ if($('aoff'))$('aoff').onclick=async()=>{try{await api('/achievements/equip',{method:'POST',body:{key:''}});me=await api('/me');boot2();if(cur)openRoom(cur.id);achSheet()}catch{}}}
 // one sheet for everything you own or can earn: boxes, shop, rank gifts, and the coin log behind one tap
 async function rewardsSheet(){const R=await api('/rewards');me=await api('/me');
  const ready=R.boxes.filter(b=>b.ready);
@@ -314,6 +323,20 @@ function rankUpSheet(up){sheet(`<h3>مبروك! وصلت رتبة ${esc(up.name)
 
 let me=null,rooms=[],cur=null,unread={},msgs=[],replyTo=null,es=null,online=[],typers={},signup=false,sel=null,loadingOld=false,noMore=false;
 async function api(p,o={}){const r=await fetch('/api'+p,{method:o.method||'GET',headers:o.body?{'Content-Type':'application/json'}:{},body:o.body?JSON.stringify(o.body):undefined,credentials:'same-origin'});let j={};try{j=await r.json()}catch{}if(!r.ok){const e=new Error(j.error||'x');e.code=j.error;e.status=r.status;throw e}return j}
+const ACHI={week:'<path d="M12 20s-6.5-4.2-6.5-9A3.6 3.6 0 0 1 12 8.6 3.6 3.6 0 0 1 18.5 11c0 4.8-6.5 9-6.5 9Z"/>',
+ amb:'<path d="M12 3.5 18.5 6v5.2c0 4.2-2.8 7.2-6.5 8.3-3.7-1.1-6.5-4.1-6.5-8.3V6L12 3.5Z"/><path d="M9.2 12l2 2 3.6-3.8"/>',
+ maker:'<path d="M4.5 19.5l1-3.6L16.2 5.2l2.6 2.6L8.1 18.5l-3.6 1Z"/><path d="M14.6 6.8l2.6 2.6"/>',
+ tech:'<circle cx="12" cy="12" r="3.6"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.6 1.6M16.4 16.4 18 18M18 6l-1.6 1.6M7.6 16.4 6 18"/>',
+ helper:'<path d="M5 5.5h14v10H10.5L5.5 19v-13.5Z"/><path d="M8.5 9.5h7M8.5 12.5h4"/>',
+ champ:'<path d="M8 4.5h8v3.8a4 4 0 0 1-8 0V4.5Z"/><path d="M8 6H5.5v1.5A2.5 2.5 0 0 0 8 10M16 6h2.5v1.5A2.5 2.5 0 0 1 16 10M12 12.3v3.4M9 19.5h6"/>',
+ comm:'<circle cx="9" cy="8.4" r="2.6"/><path d="M4 19c0-2.8 2.2-4.6 5-4.6s5 1.8 5 4.6"/><path d="M15.5 6.2a2.4 2.4 0 0 1 0 4.6M16.5 14.6c2.1.3 3.5 1.9 3.5 4.4"/>',
+ old:'<rect x="4.5" y="7.5" width="15" height="12" rx="1.5"/><path d="M8 4.5v3M16 4.5v3M4.5 11.5h15"/>',
+ giver:'<circle cx="12" cy="12" r="7.5"/><path d="M12 8.5V12l2.6 1.8"/>',
+ legend:'<path d="M4 7.5l3.5 2.5L12 5l4.5 5L20 7.5l-1.2 7H5.2L4 7.5Z"/><path d="M5.5 18h13"/>'};
+const ACHC={week:'#ff8fab',amb:'#6f9dff',maker:'#3ddc97',tech:'#7ee0d3',helper:'#3b8ef0',champ:'#ffd166',comm:'#b69cff',old:'#a9b4c2',giver:'#ff9f68',legend:'#ff7a59'};
+const MISC={medal:'<circle cx="12" cy="15" r="4.6"/><path d="M8.6 10.6 6 3.6h4l2 5M15.4 10.6 18 3.6h-4l-2 5"/>',gift:'<path d="M4.5 9.5h15v3h-15zM6 12.5v7h12v-7M12 9.5v10"/><path d="M9 9.5a2.2 2.2 0 1 1 0-4.4c1.6 0 3 4.4 3 4.4M15 9.5a2.2 2.2 0 1 0 0-4.4c-1.6 0-3 4.4-3 4.4"/>'};
+const MIS=(k,s=14)=>{const d=MISC[k];return d?`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px">${d}</svg>`:''};
+const ACHS=(k,s=15)=>{const d=ACHI[k];if(!d)return '';return `<svg class="achs" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${ACHC[k]}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`};
 const FRAMES={bronze:'#c07a3e',silver:'#a9b4c2',gold:'#e3b341',platinum:'#58c8d6',diamond:'#6f9dff',elite:'#a97bff',legend:'#ff7a59'};
 const ringOf=f=>{const c=FRAMES[f];if(!c)return '';return ['platinum','diamond','elite','legend'].includes(f)?`box-shadow:0 0 0 2px var(--panel),0 0 0 4px ${c};`:`box-shadow:0 0 0 2px ${c};`};
 const av=(u,c='av')=>`<div class="${c}" ${u.id?`data-u="${u.id}"`:''} style="background:${COLORS[u.color%8]};${u.cos&&u.cos.frame?ringOf(u.cos.frame):''}">${esc([...u.nick][0]||'؟')}</div>`;
@@ -576,16 +599,17 @@ async function showLB(){closeSide();const f=async()=>{const L=await api('/leader
 async function showMembers(){closeSide();const f=async()=>{const L=await api('/users');sheet('<h3>👥 الأعضاء</h3>'+L.map(u=>row(u,u.id===me.id?'<span class="sub" style="margin:0">إنت</span>':`<button class="sm" data-dm="${u.id}">💬 رسالة</button>`)+'').join('')+closeX,f);$('gs').querySelectorAll('[data-dm]').forEach(b=>b.onclick=async()=>{const r=await api('/dm',{method:'POST',body:{user_id:Number(b.dataset.dm)}});if(!rooms.find(x=>x.id===r.id))rooms.push({...r,dm:true});$('gm').classList.add('hidden');openRoom(r.id)})};f().catch(()=>{})}
 async function showMe(){closeSide();me=await api('/me');const bio=(await api('/profile/'+me.id)).bio||'';const line=(bio||me.status||'').slice(0,60);
  sheet(`<h3>حسابي</h3>
- <div style="display:flex;align-items:center;gap:10px;margin:2px 0 0"><div class="av" style="width:44px;height:44px;font-size:18px;background:${COLORS[me.color%8]}">${esc([...me.nick][0]||'؟')}</div><div><div style="font-weight:700;font-size:17px">${esc(me.nick)}</div><div class="sub" style="margin:0;font-size:13px" dir="ltr">@${esc(me.username)}</div><div class="sub" style="margin:2px 0 0;font-size:12px">${tierLine(me)}</div><div class="coinchip" style="margin-top:2px">${me.coins||0} عملة</div></div></div>
+ <div style="display:flex;align-items:center;gap:10px;margin:2px 0 0"><div class="av" style="width:44px;height:44px;font-size:18px;background:${COLORS[me.color%8]}">${esc([...me.nick][0]||'؟')}</div><div><div style="font-weight:700;font-size:17px">${esc(me.nick)}${me.cos&&me.cos.ach&&ACHI[me.cos.ach]?`<span class="ach">${ACHS(me.cos.ach,14)}</span>`:''}</div><div class="sub" style="margin:0;font-size:13px" dir="ltr">@${esc(me.username)}</div><div class="sub" style="margin:2px 0 0;font-size:12px">${tierLine(me)}</div><div class="coinchip" style="margin-top:2px">${me.coins||0} عملة</div></div></div>
  <div class="sec" style="margin:12px 0 4px">الاسم</div><input class="in" id="pn" maxlength="24" value="${esc(me.nick)}">
  <div class="sec" style="margin:12px 0 4px">نبذة قصيرة</div><input class="in" id="pbio" maxlength="60" value="${esc(line)}">
  <div class="sec" style="margin:12px 0 4px">لون الصورة</div><div class="sw">${COLORS.slice(0,5).map((c,i)=>`<button type="button" data-c="${i}" style="flex:1;height:32px;border-radius:10px;border:${me.color===i?'3px solid var(--text)':'0'};background:${c}"></button>`).join('')}</div>
  <button class="btn" id="psave" style="margin-top:12px">حفظ</button><p class="err" id="pse" style="min-height:0;margin:6px 0 0"></p>
- <button class="sm w" id="pfr" style="margin-top:8px">🎁 مكافآتي</button>
+ <button class="sm w" id="pach" style="margin-top:8px">${MIS('medal')} الأوسمة</button>
+ <button class="sm w" id="pfr" style="margin-top:8px">${MIS('gift')} مكافآتي</button>
  <button class="sm w" id="prk" style="margin-top:8px">🏅 الرتب والمستويات</button>
  <button class="sm w" id="pmore" style="margin-top:8px">⚙ إعدادات تانية</button>${closeX}`);
  let col=me.color;$('gs').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{col=Number(b.dataset.c);$('gs').querySelectorAll('[data-c]').forEach(x=>x.style.border='0');b.style.border='3px solid var(--text)'});
- $('prk').onclick=()=>ranksSheet();$('pfr').onclick=()=>rewardsSheet();$('pmore').onclick=()=>settingsMore();
+ $('prk').onclick=()=>ranksSheet();$('pfr').onclick=()=>rewardsSheet();$('pach').onclick=()=>achSheet();$('pmore').onclick=()=>settingsMore();
  $('psave').onclick=async()=>{const E=$('pse');const v=$('pbio').value.trim();E.textContent='';try{await saved($('psave'),()=>api('/me',{method:'POST',body:{nick:$('pn').value,color:col,status:v.slice(0,40),bio:v}}));me=await api('/me');boot2()}catch{E.style.color='var(--danger)';E.textContent='الاسم قصير'}}}
 // one job per screen: changing the password gets its own sheet
 function pwSheet(){sheet(`<h3>تغيير كلمة السر</h3>

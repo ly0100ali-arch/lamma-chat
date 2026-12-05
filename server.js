@@ -469,6 +469,58 @@ app.post('/api/coins/gift', auth, (req, res) => {
   coinAdd(req.user.id, -amount, 'هدية لـ ' + them.nick); coinAdd(to, amount, 'هدية من ' + me.nick);
   res.json({ ok: true, coins: coinsOf(req.user.id) });
 });
+// ---------- achievements: earned by behaviour only, never bought, never a permission ----------
+const ACH = [
+  { key: 'week', name: 'صديق الأسبوع', glyph: '🤝', desc: '150 رسالة في آخر 7 أيام', kind: 'msgs7', goal: 150 },
+  { key: 'amb', name: 'سفير WAVIO', glyph: '🛡', desc: '3 أعضاء ضفتهم لمجموعاتك وفضلوا نشطين', kind: 'amb', goal: 3 },
+  { key: 'maker', name: 'صانع محتوى متميز', glyph: '✍', desc: '3 منشورات عليها تفاعل', kind: 'posts', goal: 3 },
+  { key: 'tech', name: 'خبير التقنية', glyph: '⚙', desc: '100 تفاعل على رسايلك', kind: 'reacts', goal: 100 },
+  { key: 'helper', name: 'المساعد الذهبي', glyph: '💬', desc: '50 رد على رسايل الناس', kind: 'replies', goal: 50 },
+  { key: 'champ', name: 'بطل المسابقات', glyph: '🏆', desc: '5 تحديات رتبة خلصتها', kind: 'chal', goal: 5 },
+  { key: 'comm', name: 'صاحب المجتمع المميز', glyph: '👥', desc: 'مجموعة فيها 3 أعضاء و100 رسالة', kind: 'group', goal: 1 },
+  { key: 'old', name: 'العضو القديم', glyph: '🗓', desc: '90 يوم من يوم ما انضميت', kind: 'age', goal: 90 },
+  { key: 'giver', name: 'المتبرع بالوقت', glyph: '⏳', desc: '30 يوم نشاط', kind: 'days', goal: 30 },
+  { key: 'legend', name: 'أسطورة WAVIO', glyph: '👑', desc: 'رتبة أسطوري + 5 أوسمة تانية', kind: 'allround', goal: 1 },
+];
+function achMetrics(uid) {
+  const u = db.prepare(`SELECT ${U_COLS},created_at FROM lm_users WHERE id=?`).get(uid);
+  const one = (sql, ...a) => db.prepare(sql).get(...a).n;
+  const week = db.prepare("SELECT COUNT(*) n FROM lm_msgs WHERE user_id=? AND deleted=0 AND created_at >= datetime('now','-7 days')").get(uid).n;
+  const amb = db.prepare("SELECT COUNT(DISTINCT m.user_id) n FROM lm_members m JOIN lm_rooms r ON r.id=m.room_id JOIN lm_users x ON x.id=m.user_id WHERE r.created_by=? AND r.kind='group' AND m.user_id<>? AND x.active_days>=2").get(uid, uid).n;
+  const posts = db.prepare("SELECT COUNT(*) n FROM lm_posts p WHERE p.user_id=? AND p.deleted=0 AND ((SELECT COUNT(*) FROM lm_post_likes l WHERE l.post_id=p.id)+(SELECT COUNT(*) FROM lm_post_comments c WHERE c.post_id=p.id))>=3").get(uid).n;
+  const reacts = db.prepare("SELECT COUNT(*) n FROM lm_reacts r JOIN lm_msgs m ON m.id=r.msg_id WHERE m.user_id=? AND r.user_id<>?").get(uid, uid).n;
+  const replies = db.prepare("SELECT COUNT(*) n FROM lm_msgs WHERE user_id=? AND reply_to IS NOT NULL AND deleted=0").get(uid).n;
+  const chal = db.prepare("SELECT COUNT(*) n FROM lm_rewards WHERE user_id=? AND (key LIKE 'b_c1' OR key LIKE 'b_c2')").get(uid).n;
+  const group = db.prepare("SELECT COUNT(*) n FROM lm_rooms r WHERE r.created_by=? AND r.kind='group' AND (SELECT COUNT(*) FROM lm_members m WHERE m.room_id=r.id)>=3 AND (SELECT COUNT(*) FROM lm_msgs s WHERE s.room_id=r.id AND s.deleted=0)>=100").get(uid).n;
+  const age = Math.floor((Date.now() - Date.parse(String(u.created_at).replace(' ', 'T') + 'Z')) / 86400000);
+  const days = u.active_days || 0;
+  return { msgs7: week, amb, posts, reacts, replies, chal, group, age, days, legendTier: tierIdx(u) === 6 ? 1 : 0 };
+}
+function achState(uid) {
+  const m = achMetrics(uid), owned = new Set(db.prepare('SELECT key FROM lm_badges WHERE user_id=?').all(uid).map(r => r.key));
+  const others = [...owned].filter(k => k !== 'legend').length;
+  const rows = ACH.map(a => {
+    let p = m[a.kind] !== undefined ? m[a.kind] : 0;
+    if (a.kind === 'allround') p = (m.legendTier && others >= 5) ? 1 : 0;
+    const hit = p >= a.goal;
+    if (hit && !owned.has(a.key)) { db.prepare('INSERT OR IGNORE INTO lm_badges (user_id,key) VALUES (?,?)').run(uid, a.key); owned.add(a.key); }
+    return { key: a.key, name: a.name, glyph: a.glyph, desc: a.desc, goal: a.goal, progress: Math.min(p, a.goal), earned: owned.has(a.key) };
+  });
+  return { list: rows, equipped: (parseCos(db.prepare('SELECT cos FROM lm_users WHERE id=?').get(uid).cos).ach) || null };
+}
+app.get('/api/achievements', auth, (req, res) => res.json(achState(req.user.id)));
+app.post('/api/achievements/equip', auth, (req, res) => {
+  const key = String(req.body.key || '');
+  achState(req.user.id); // record anything already earned before checking ownership
+  const cos = parseCos(db.prepare('SELECT cos FROM lm_users WHERE id=?').get(req.user.id).cos);
+  if (!key) delete cos.ach;
+  else {
+    if (!db.prepare('SELECT 1 x FROM lm_badges WHERE user_id=? AND key=?').get(req.user.id, key)) return res.status(403).json({ error: 'owned' });
+    cos.ach = key;
+  }
+  db.prepare('UPDATE lm_users SET cos=? WHERE id=?').run(JSON.stringify(cos), req.user.id);
+  res.json({ ok: true, cos });
+});
 // ---------- the feed: posts, likes, comments. its own section, nothing added to the chat screen ----------
 const POSTQ = `SELECT p.id,p.body,p.img,p.created_at,p.user_id,u.nick,u.color,u.role,u.msg_count,u.active_days,u.bonus,u.verified,u.cos,
   (SELECT COUNT(*) FROM lm_post_likes l WHERE l.post_id=p.id) likes,
