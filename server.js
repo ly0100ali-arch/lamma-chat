@@ -275,7 +275,10 @@ app.post('/api/groups/:id/members', auth, need('groups.manage'), (req, res) => {
   if (!u) return res.status(422).json({ error: 'nouser' });
   if (db.prepare('SELECT 1 x FROM lm_members WHERE room_id=? AND user_id=?').get(id, u.id)) return res.status(409).json({ error: 'already' });
   db.prepare('INSERT INTO lm_members (room_id,user_id) VALUES (?,?)').run(id, u.id);
-  sendUser(u.id, { t: 'rooms' }); broadcastRoom(id, { t: 'members', room_id: id });
+  // a join line in the room: a message row with kind='join' and no body, so it renders as one quiet line
+  const jr = db.prepare("INSERT INTO lm_msgs (room_id,user_id,body,kind) VALUES (?,?,'','join')").run(id, u.id);
+  const jm = shape(db.prepare(MSG + ' WHERE m.id=?').get(Number(jr.lastInsertRowid)));
+  sendUser(u.id, { t: 'rooms' }); broadcastRoom(id, { t: 'msg', m: { ...jm, reacts: [] } }); broadcastRoom(id, { t: 'members', room_id: id });
   audit(req.user.id, 'إضافة عضو لمجموعة', u.nick + ' → ' + id);
   res.json({ ok: true, id: u.id, nick: u.nick });
 });
@@ -356,7 +359,7 @@ app.post('/api/dm', auth, (req, res) => {
   const o = db.prepare('SELECT id uid,nick name,color FROM lm_users WHERE id=?').get(other);
   res.json({ id: row.room_id, ...o, unread: 0 });
 });
-const MSG = 'SELECT m.id,m.room_id,m.user_id,m.body,m.img,m.reply_to,m.created_at,m.edited_at,m.deleted,u.nick,u.color,u.role,u.msg_count,u.active_days,u.bonus,u.verified,u.cos,r.body rbody,ru.nick rnick FROM lm_msgs m JOIN lm_users u ON u.id=m.user_id LEFT JOIN lm_msgs r ON r.id=m.reply_to LEFT JOIN lm_users ru ON ru.id=r.user_id';
+const MSG = 'SELECT m.id,m.room_id,m.user_id,m.body,m.img,m.kind,m.reply_to,m.created_at,m.edited_at,m.deleted,u.nick,u.color,u.role,u.msg_count,u.active_days,u.bonus,u.verified,u.cos,r.body rbody,ru.nick rnick FROM lm_msgs m JOIN lm_users u ON u.id=m.user_id LEFT JOIN lm_msgs r ON r.id=m.reply_to LEFT JOIN lm_users ru ON ru.id=r.user_id';
 const shape = m => { const t = tierOf(m); const { msg_count, active_days, bonus, ...rest } = m; return { ...rest, cos: parseCos(rest.cos), tier: t.tier, tier_name: t.tier_name, tier_label: t.tier_label, level: t.level }; };
 const REACTS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 function reactsFor(ids) {

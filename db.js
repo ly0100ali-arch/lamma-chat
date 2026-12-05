@@ -39,6 +39,7 @@ for (const q of [
   "ALTER TABLE lm_msgs ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0",
   "ALTER TABLE lm_users ADD COLUMN cos TEXT NOT NULL DEFAULT '{}'",
   "ALTER TABLE lm_users ADD COLUMN seen_tier INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE lm_msgs ADD COLUMN kind TEXT NOT NULL DEFAULT 'msg'",
 ]) { try { db.exec(q); } catch (e) {} }
 db.exec(`
 CREATE TABLE IF NOT EXISTS lm_reacts (msg_id INTEGER NOT NULL, user_id INTEGER NOT NULL, emoji TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY(msg_id, user_id));

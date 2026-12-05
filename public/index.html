@@ -24,6 +24,10 @@ html[data-ct=rose]{--mine:#8a2f52;--theirs:#4a1f30}
 .rw{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 2px;border-bottom:1px solid var(--line);font-size:14px}
 .rw .rws{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px;flex:none}
 .coinchip{font-size:12px;color:var(--mute);font-weight:700}
+.stk{font-size:52px;line-height:1.15;text-align:center;padding:2px 6px}
+.joinline{display:flex;justify-content:center;margin:10px 0}
+.joinline span{font-size:12px;color:var(--jc);background:var(--panel2);border:1px solid var(--jc);border-radius:999px;padding:4px 12px;animation:jpop .5s ease-out}
+@keyframes jpop{0%{transform:scale(.7);opacity:0}60%{transform:scale(1.06);opacity:1}100%{transform:scale(1);opacity:1}}
 .ach{display:inline-flex;vertical-align:-2px;margin-inline-start:3px}
 .achb{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;background:var(--panel2);border:1px solid var(--line);vertical-align:-6px;margin-inline-end:2px}
 .post{border-bottom:1px solid var(--line);padding:10px 0}
@@ -327,6 +331,7 @@ function rankUpSheet(up){sheet(`<h3>مبروك! وصلت رتبة ${esc(up.name)
 
 let me=null,rooms=[],cur=null,unread={},msgs=[],replyTo=null,es=null,online=[],typers={},signup=false,sel=null,loadingOld=false,noMore=false;
 async function api(p,o={}){const r=await fetch('/api'+p,{method:o.method||'GET',headers:o.body?{'Content-Type':'application/json'}:{},body:o.body?JSON.stringify(o.body):undefined,credentials:'same-origin'});let j={};try{j=await r.json()}catch{}if(!r.ok){const e=new Error(j.error||'x');e.code=j.error;e.status=r.status;throw e}return j}
+const STICKER_RE=/^(?:\p{Extended_Pictographic}|\uFE0F|\u200D|[\u{1F3FB}-\u{1F3FF}]){1,6}$/u;
 const ACHI={week:'<path d="M12 20s-6.5-4.2-6.5-9A3.6 3.6 0 0 1 12 8.6 3.6 3.6 0 0 1 18.5 11c0 4.8-6.5 9-6.5 9Z"/>',
  amb:'<path d="M12 3.5 18.5 6v5.2c0 4.2-2.8 7.2-6.5 8.3-3.7-1.1-6.5-4.1-6.5-8.3V6L12 3.5Z"/><path d="M9.2 12l2 2 3.6-3.8"/>',
  maker:'<path d="M4.5 19.5l1-3.6L16.2 5.2l2.6 2.6L8.1 18.5l-3.6 1Z"/><path d="M14.6 6.8l2.6 2.6"/>',
@@ -399,7 +404,9 @@ function render(bottom){const l=$('list');const keep=l.scrollHeight-l.scrollTop;
  if(!msgs.length)h='<div class="empty">لسه مفيش رسايل. ابدأ إنت 👋</div>';
  for(const m of msgs){const d=dayOf(m.created_at);if(d!==lastDay){h+=`<div class="day">${d}</div>`;lastDay=d}
   const mine=m.user_id===me.id;
-  h+=`<div class="row ${mine?'mine':''}" data-id="${m.id}">${mine?'':av(m)}<div class="bub" data-id="${m.id}">${mine?'':`<div class="who" data-u="${m.user_id}" style="color:${(m.cos&&m.cos.name)||COLORS[m.color%8]}">${esc(m.nick)}<span class="tb">${tb(m)}</span></div>`}${m.reply_to?`<div class="rp"><b>${esc(m.rnick||'')}</b> ${esc((m.rbody||'رسالة محذوفة').slice(0,60))}</div>`:''}${m.deleted?'<div class="txt del">الرسالة اتحذفت</div>':`${m.img?`<img class="pic" loading="lazy" src="${m.img}" alt="صورة">`:''}${m.body?`<div class="txt">${linkify(m.body)}</div>`:''}`}${(m.reacts&&m.reacts.length)?`<div class="rxs">${m.reacts.map(x=>`<button type="button" class="rx ${x.u.includes(me.id)?'mine':''}" data-rx="${x.e}">${x.e}<b>${x.u.length}</b></button>`).join('')}</div>`:''}<div class="meta">${tm(m.created_at)}${m.edited_at?' · معدّلة':''}</div><div class="acts"><button data-a="r">رد</button><button data-a="more">⋯</button></div></div></div>`}
+  if(m.kind==='join'){h+=`<div class="joinline" style="--jc:${TGCOL[m.tier]||'var(--mute)'}"><span>${esc(m.nick)} انضم للمجموعة</span></div>`;continue}
+  const isSticker=!m.img&&!m.deleted&&STICKER_RE.test(String(m.body||'').trim());
+  h+=`<div class="row ${mine?'mine':''}" data-id="${m.id}">${mine?'':av(m)}<div class="bub" data-id="${m.id}">${mine?'':`<div class="who" data-u="${m.user_id}" style="color:${(m.cos&&m.cos.name)||COLORS[m.color%8]}">${esc(m.nick)}<span class="tb">${tb(m)}</span></div>`}${m.reply_to?`<div class="rp"><b>${esc(m.rnick||'')}</b> ${esc((m.rbody||'رسالة محذوفة').slice(0,60))}</div>`:''}${m.deleted?'<div class="txt del">الرسالة اتحذفت</div>':`${m.img?`<img class="pic" loading="lazy" src="${m.img}" alt="صورة">`:''}${m.body?(isSticker?`<div class="stk">${m.body}</div>`:`<div class="txt">${linkify(m.body)}</div>`):''}`}${(m.reacts&&m.reacts.length)?`<div class="rxs">${m.reacts.map(x=>`<button type="button" class="rx ${x.u.includes(me.id)?'mine':''}" data-rx="${x.e}">${x.e}<b>${x.u.length}</b></button>`).join('')}</div>`:''}<div class="meta">${tm(m.created_at)}${m.edited_at?' · معدّلة':''}</div><div class="acts"><button data-a="r">رد</button><button data-a="more">⋯</button></div></div></div>`}
  l.innerHTML=h;if(bottom)l.scrollTop=l.scrollHeight;else l.scrollTop=l.scrollHeight-keep}
 $('list').onclick=async e=>{const chip=e.target.closest('.rx');if(chip){const bub=chip.closest('.bub');return react(Number(bub.dataset.id),chip.dataset.rx)}
  const b=e.target.closest('button[data-a]');const bub=e.target.closest('.bub');
