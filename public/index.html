@@ -11,8 +11,8 @@
 <meta name="description" content="Connect Without Limits">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%233b8ef0'/%3E%3Ctext x='32' y='45' font-size='38' text-anchor='middle' fill='%23ffffff' font-family='sans-serif' font-weight='700'%3EW%3C/text%3E%3C/svg%3E">
 <style>
-:root{--bg:#0b1420;--panel:#121e2c;--panel2:#1a2938;--line:#23364a;--text:#e8f0f8;--mute:#8ba0b6;--accent:#3b8ef0;--accent-ink:#ffffff;--mine:#1e4a7a;--theirs:#1a2938;--danger:#ff6b6b;--ok:#3ddc97}
-html[data-theme=light]{--bg:#eef3f9;--panel:#fff;--panel2:#e6eef7;--line:#d3dfec;--text:#0f1c2a;--mute:#5b7089;--mine:#d6e8fb;--theirs:#eef3f8;--accent:#1568c8;--accent-ink:#fff}
+:root{--link:#8cc8ff;--bg:#0b1420;--panel:#121e2c;--panel2:#1a2938;--line:#23364a;--text:#e8f0f8;--mute:#8ba0b6;--accent:#3b8ef0;--accent-ink:#ffffff;--mine:#1e4a7a;--theirs:#1a2938;--danger:#ff6b6b;--ok:#3ddc97}
+html[data-theme=light]{--link:#1568c8;--bg:#eef3f9;--panel:#fff;--panel2:#e6eef7;--line:#d3dfec;--text:#0f1c2a;--mute:#5b7089;--mine:#d6e8fb;--theirs:#eef3f8;--accent:#1568c8;--accent-ink:#fff}
 html[data-theme=light] .bub .rp{background:rgba(0,0,0,.05)}
 html[data-theme=light] .acts button{background:rgba(0,0,0,.08)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -59,6 +59,9 @@ button{cursor:pointer}
 .rx b{font-size:12px;margin-inline-start:3px;font-weight:600}
 #list .bub{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .txt.del{opacity:.6;font-style:italic}
+.txt code{background:var(--panel2);border-radius:6px;padding:1px 5px;font-family:ui-monospace,Menlo,monospace;font-size:.92em}
+.txt s{opacity:.75}
+.fmt{display:flex;gap:6px;padding:6px 10px 0}.fmt button{background:var(--panel2);border:0;border-radius:9px;padding:5px 10px;font-size:13px}
 #rbar{position:fixed;z-index:30;display:flex;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:4px 6px;box-shadow:0 8px 28px rgba(0,0,0,.45)}
 #rbar button{background:none;border:0;font-size:26px;padding:2px 5px;border-radius:50%;transition:transform .12s}
 #rbar button:hover,#rbar button:active{transform:scale(1.3)}
@@ -178,7 +181,9 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
   <div class="typing" id="typing"></div>
   <div class="replying hidden" id="replying"><span id="rptxt"></span><button id="rpx" aria-label="إلغاء">✕</button></div>
   <div class="emo hidden" id="emo"></div>
+  <div class="fmt hidden" id="fmtbar"><button type="button" data-f="**">غامق</button><button type="button" data-f="_">مائل</button><button type="button" data-f="~~">مشطوب</button><button type="button" data-f="`">كود</button></div>
   <form class="comp" id="comp">
+   <button type="button" class="ibtn" id="fmtbtn" aria-label="تنسيق">Aa</button>
    <button type="button" class="ibtn" id="emobtn" aria-label="إيموجي">🙂</button>
    <button type="button" class="ibtn" id="imgbtn" aria-label="صورة">🖼</button><input type="file" id="file" accept="image/*" class="hidden">
    <textarea id="msg" rows="1" maxlength="1000" placeholder="اكتب رسالة..." enterkeyhint="send"></textarea>
@@ -201,7 +206,14 @@ let me=null,rooms=[],cur=null,unread={},msgs=[],replyTo=null,es=null,online=[],t
 async function api(p,o={}){const r=await fetch('/api'+p,{method:o.method||'GET',headers:o.body?{'Content-Type':'application/json'}:{},body:o.body?JSON.stringify(o.body):undefined,credentials:'same-origin'});let j={};try{j=await r.json()}catch{}if(!r.ok){const e=new Error(j.error||'x');e.code=j.error;e.status=r.status;throw e}return j}
 const av=(u,c='av')=>`<div class="${c}" ${u.id?`data-u="${u.id}"`:''} style="background:${COLORS[u.color%8]}">${esc([...u.nick][0]||'؟')}</div>`;
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function linkify(s){return esc(s).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener noreferrer" style="color:#8cc8ff">$1</a>')}
+function fmt(s){let h=esc(s);
+ h=h.replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>');
+ h=h.replace(/(^|[\s(])\*([^*\n]+)\*/g,'$1<i>$2</i>');
+ h=h.replace(/(^|[\s(])_([^_\n]+)_/g,'$1<i>$2</i>');
+ h=h.replace(/~~([^~\n]+)~~/g,'<s>$1</s>');
+ h=h.replace(/`([^`\n]+)`/g,'<code>$1</code>');
+ return h}
+function linkify(s){return fmt(s).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener noreferrer" style="color:var(--link)">$1</a>')}
 const tm=d=>new Date(d.replace(' ','T')+'Z').toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit'});
 const dayOf=d=>new Date(d.replace(' ','T')+'Z').toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'});
 
@@ -262,6 +274,9 @@ let pendingImg=null;
 async function send(){const ta=$('msg');const body=ta.value.trim();const img=pendingImg;if(!body&&!img)return;pendingImg=null;$('imgbtn').style.outline='';ta.value='';grow();const rt=replyTo&&replyTo.id;replyTo=null;$('replying').classList.add('hidden');
  try{await api(`/rooms/${cur.id}/messages`,{method:'POST',body:{body,img,reply_to:rt}})}catch(x){ta.value=body;pendingImg=img;grow();alert(x.code==='slow'?'بتبعت بسرعة، استنى شوية':x.code==='img'?ERR.img:'الرسالة ما اتبعتتش، جرّب تاني')}}
 $('comp').onsubmit=e=>{e.preventDefault();send();$('msg').focus()};
+$('fmtbtn').onclick=()=>$('fmtbar').classList.toggle('hidden');
+$('fmtbar').onclick=e=>{const b=e.target.closest('button[data-f]');if(!b)return;const t=$('msg'),m=b.dataset.f,s0=t.selectionStart,e0=t.selectionEnd,v=t.value;
+ t.value=v.slice(0,s0)+m+v.slice(s0,e0)+m+v.slice(e0);t.focus();t.selectionStart=s0+m.length;t.selectionEnd=e0+m.length};
 $('msg').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(hover:hover)').matches){e.preventDefault();send()}};
 function grow(){const t=$('msg');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,120)+'px'}
 let lastT=0;$('msg').oninput=()=>{grow();if(Date.now()-lastT>2500&&cur){lastT=Date.now();api(`/rooms/${cur.id}/typing`,{method:'POST'}).catch(()=>{})}};
