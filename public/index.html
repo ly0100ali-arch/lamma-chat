@@ -118,9 +118,9 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
 .meta{font-size:11px;color:var(--mute);text-align:end;margin-top:1px}
 .rp{border-inline-start:3px solid var(--accent);background:rgba(255,255,255,.06);border-radius:8px;padding:3px 8px;margin-bottom:4px;font-size:13px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rp b{color:var(--text)}
-.acts{display:none;gap:4px;margin-top:4px}
+.acts{display:none;gap:4px;margin-top:4px;flex-wrap:nowrap;overflow-x:auto;max-width:100%}
 .bub.sel .acts{display:flex}
-.acts button{background:rgba(255,255,255,.1);border:0;border-radius:8px;padding:3px 10px;font-size:13px}
+.acts button{background:rgba(255,255,255,.1);border:0;border-radius:8px;padding:4px 12px;font-size:13px;white-space:nowrap;flex:0 0 auto}
 .typing{height:20px;padding:0 16px;color:var(--mute);font-size:13px}
 .replying{display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--panel);border-top:1px solid var(--line);font-size:13px;color:var(--mute)}
 .replying span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -254,11 +254,11 @@ function render(bottom){const l=$('list');const keep=l.scrollHeight-l.scrollTop;
  if(!msgs.length)h='<div class="empty">لسه مفيش رسايل. ابدأ إنت 👋</div>';
  for(const m of msgs){const d=dayOf(m.created_at);if(d!==lastDay){h+=`<div class="day">${d}</div>`;lastDay=d}
   const mine=m.user_id===me.id;
-  h+=`<div class="row ${mine?'mine':''}" data-id="${m.id}">${mine?'':av(m)}<div class="bub" data-id="${m.id}">${mine?'':`<div class="who" data-u="${m.user_id}" style="color:${COLORS[m.color%8]}">${esc(m.nick)}<span class="tb">${tb(m)}</span></div>`}${m.reply_to?`<div class="rp"><b>${esc(m.rnick||'')}</b> ${esc((m.rbody||'رسالة محذوفة').slice(0,60))}</div>`:''}${m.deleted?'<div class="txt del">الرسالة اتحذفت</div>':`${m.img?`<img class="pic" loading="lazy" src="${m.img}" alt="صورة">`:''}${m.body?`<div class="txt">${linkify(m.body)}</div>`:''}`}${(m.reacts&&m.reacts.length)?`<div class="rxs">${m.reacts.map(x=>`<button type="button" class="rx ${x.u.includes(me.id)?'mine':''}" data-rx="${x.e}">${x.e}<b>${x.u.length}</b></button>`).join('')}</div>`:''}<div class="meta">${tm(m.created_at)}${m.edited_at?' · معدّلة':''}</div><div class="acts"><button data-a="r">رد</button>${mine?(m.deleted?'':'<button data-a="e">تعديل</button>'+(within15(m)?'<button data-a="d">استرجاع</button>':''))+'<button data-a="h">حذف من عندي</button>':(me.role==='owner'?'<button data-a="d">حذف</button>':'')}${mine?'':'<button data-a="p">إبلاغ</button>'}${me.role==='owner'&&!cur.dm?'<button data-a="pin">📌 تثبيت</button>':''}${me.role==='owner'&&!mine?'<button data-a="ban">🚫 حظر</button>':''}</div></div></div>`}
+  h+=`<div class="row ${mine?'mine':''}" data-id="${m.id}">${mine?'':av(m)}<div class="bub" data-id="${m.id}">${mine?'':`<div class="who" data-u="${m.user_id}" style="color:${COLORS[m.color%8]}">${esc(m.nick)}<span class="tb">${tb(m)}</span></div>`}${m.reply_to?`<div class="rp"><b>${esc(m.rnick||'')}</b> ${esc((m.rbody||'رسالة محذوفة').slice(0,60))}</div>`:''}${m.deleted?'<div class="txt del">الرسالة اتحذفت</div>':`${m.img?`<img class="pic" loading="lazy" src="${m.img}" alt="صورة">`:''}${m.body?`<div class="txt">${linkify(m.body)}</div>`:''}`}${(m.reacts&&m.reacts.length)?`<div class="rxs">${m.reacts.map(x=>`<button type="button" class="rx ${x.u.includes(me.id)?'mine':''}" data-rx="${x.e}">${x.e}<b>${x.u.length}</b></button>`).join('')}</div>`:''}<div class="meta">${tm(m.created_at)}${m.edited_at?' · معدّلة':''}</div><div class="acts"><button data-a="r">رد</button><button data-a="more">⋯</button></div></div></div>`}
  l.innerHTML=h;if(bottom)l.scrollTop=l.scrollHeight;else l.scrollTop=l.scrollHeight-keep}
 $('list').onclick=async e=>{const chip=e.target.closest('.rx');if(chip){const bub=chip.closest('.bub');return react(Number(bub.dataset.id),chip.dataset.rx)}
  const b=e.target.closest('button[data-a]');const bub=e.target.closest('.bub');
- if(b){const id=Number(bub.dataset.id);const m=msgs.find(x=>x.id===id);if(b.dataset.a==='r'){replyTo=m;$('rptxt').textContent='رد على '+m.nick+': '+m.body.slice(0,60);$('replying').classList.remove('hidden');$('msg').focus()}
+ if(b){const id=Number(bub.dataset.id);const m=msgs.find(x=>x.id===id);if(b.dataset.a==='more'){msgMenu(id);return}if(b.dataset.a==='r'){replyTo=m;$('rptxt').textContent='رد على '+m.nick+': '+m.body.slice(0,60);$('replying').classList.remove('hidden');$('msg').focus()}
   else if(b.dataset.a==='ban'){if(confirm('تحظر '+m.nick+'؟'))api('/users/'+m.user_id+'/ban',{method:'POST',body:{ban:true}}).then(()=>alert('اتحظر')).catch(()=>alert('ما اتحظرش'))}
   else if(b.dataset.a==='pin'){api('/admin/rooms/'+cur.id+'/pin',{method:'POST',body:{msg_id:id}}).catch(()=>alert('ما اتثبتتش'))}
   else if(b.dataset.a==='p'){const why=prompt('سبب البلاغ (اختياري)');if(why!==null)api('/messages/'+id+'/report',{method:'POST',body:{reason:why}}).then(()=>alert('وصل البلاغ لصاحب الموقع')).catch(()=>alert('ما اتبعتش، جرّب تاني'))}
@@ -366,6 +366,23 @@ function editSheet(m){sheet(`<h3>تعديل الرسالة</h3><textarea class="
  $('eb').onclick=async()=>{try{const r=await api('/messages/'+m.id+'/edit',{method:'POST',body:{body:$('etx').value}});const x=msgs.find(y=>y.id===m.id);if(x){x.body=r.body;x.edited_at=r.edited_at}$('gm').classList.add('hidden');render(false)}catch(err){$('ete').textContent=err.code==='empty'?'الرسالة فاضية':'ما اتحفظتش، جرّب تاني'}};
  $('etx').focus()}
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#rbar')&&!e.target.closest('.bub'))hideBar()});
+// one compact message menu instead of a row of buttons
+function msgMenu(id){const m=msgs.find(x=>x.id===id);if(!m)return;const mine=m.user_id===me.id;const o=[['r','رد']];
+ if(mine&&!m.deleted){o.push(['e','تعديل']);if(within15(m))o.push(['d','استرجاع'])}
+ if(!mine)o.push(['p','إبلاغ']);
+ if(me.role==='owner'&&cur&&!cur.dm)o.push(['pin','تثبيت']);
+ if(me.role==='owner'&&!mine){o.push(['d','حذف']);o.push(['ban','حظر '+m.nick])}
+ o.push(['h','حذف من عندي']);
+ sheet(`<h3>خيارات الرسالة</h3>`+o.map(([a,t])=>`<button class="btn" data-x="${a}" style="background:var(--panel2);color:var(--text);margin-top:6px">${t}</button>`).join('')+closeX);
+ $('gs').querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{$('gm').classList.add('hidden');act(b.dataset.x,id)})}
+async function act(a,id){const m=msgs.find(x=>x.id===id);if(!m)return;
+ if(a==='r'){replyTo=m;$('rptxt').textContent='رد على '+m.nick+': '+(m.body||'').slice(0,60);$('replying').classList.remove('hidden');$('msg').focus();return}
+ if(a==='e'){editSheet(m);return}
+ if(a==='h'){try{await api('/messages/'+id+'/hide',{method:'POST'});msgs=msgs.filter(x=>x.id!==id);render(false)}catch{alert('ما اتحذفتش')}return}
+ if(a==='d'){if(!confirm(m.user_id===me.id?'تسترجع الرسالة؟ هتتشال للكل.':'تحذف الرسالة؟'))return;try{await api('/messages/'+id,{method:'DELETE'})}catch(x){if(x.code==='late')alert('مش ممكن تسترجع بعد 15 دقيقة، تقدر تحذفها من عندك بس')}return}
+ if(a==='p'){const why=prompt('سبب البلاغ (اختياري)');if(why!==null)api('/messages/'+id+'/report',{method:'POST',body:{reason:why}}).then(()=>alert('وصل البلاغ لصاحب الموقع')).catch(()=>alert('ما اتبعتش، جرّب تاني'));return}
+ if(a==='pin'){api('/admin/rooms/'+cur.id+'/pin',{method:'POST',body:{msg_id:id}}).catch(()=>alert('ما اتثبتتش'));return}
+ if(a==='ban'){if(confirm('تحظر '+m.nick+'؟'))api('/users/'+m.user_id+'/ban',{method:'POST',body:{ban:true}}).then(()=>alert('اتحظر')).catch(()=>alert('ما اتحظرش'));return}}
 // search
 let srchT=null;
 $('sq').oninput=()=>{clearTimeout(srchT);const q=$('sq').value.trim();if(q.length<2)return;srchT=setTimeout(()=>runSearch(q),280)};

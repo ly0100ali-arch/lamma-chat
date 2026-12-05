@@ -399,6 +399,8 @@ app.get('/api/stream', auth, (req, res) => {
 app.post('/api/rooms/:id/typing', auth, (req, res) => { const id = Number(req.params.id); if (canAccess(req.user.id, id)) broadcastRoom(id, { t: 'typing', room_id: id, id: req.user.id, nick: req.user.nick }); res.json({ ok: true }); });
 
 app.get('/manifest.json', (q, r) => r.json({ name: 'WAVIO', short_name: 'WAVIO', description: 'Connect Without Limits', lang: 'ar', dir: 'rtl', start_url: '/', display: 'standalone', background_color: '#0b1420', theme_color: '#0b1420', icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }] }));
+// the shell must never be cached, so a refresh always picks up a new build
+app.use((req, res, next) => { if (req.path === '/' || req.path === '/index.html') res.set('Cache-Control', 'no-store, must-revalidate'); next(); });
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '5m' }));
 app.use((req, res) => res.status(404).sendFile(path.join(__dirname, 'public', 'index.html')));
 const PORT = process.env.PORT || 3040;
