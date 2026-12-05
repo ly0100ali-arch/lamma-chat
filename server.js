@@ -256,7 +256,7 @@ app.post('/api/messages/:id/edit', auth, (req, res) => {
   broadcastRoom(m.room_id, { t: 'edit', room_id: m.room_id, id: m.id, body, edited_at: row.edited_at });
   res.json(row);
 });
-// unsend your own message within 15 minutes, otherwise hide it from your own view
+// delete your own message for everyone at any time (tombstone), or hide it just for you
 app.delete('/api/messages/:id', auth, (req, res) => {
   const m = db.prepare('SELECT * FROM lm_msgs WHERE id=?').get(Number(req.params.id));
   if (!m || !canAccess(req.user.id, m.room_id)) return res.status(404).json({ error: 'nf' });
@@ -266,8 +266,6 @@ app.delete('/api/messages/:id', auth, (req, res) => {
     db.prepare('UPDATE lm_rooms SET pinned=NULL WHERE pinned=?').run(m.id); db.prepare('DELETE FROM lm_reacts WHERE msg_id=?').run(m.id); db.prepare('DELETE FROM lm_msgs WHERE id=?').run(m.id);
     broadcastRoom(m.room_id, { t: 'del', id: m.id, room_id: m.room_id }); return res.json({ ok: true });
   }
-  const age = Date.now() - Date.parse(String(m.created_at).replace(' ', 'T') + 'Z');
-  if (!m.deleted && age > 15 * 60000) return res.status(403).json({ error: 'late' });
   db.prepare("UPDATE lm_msgs SET deleted=1,body='',img=NULL,edited_at=NULL WHERE id=?").run(m.id);
   db.prepare('DELETE FROM lm_reacts WHERE msg_id=?').run(m.id);
   db.prepare('UPDATE lm_rooms SET pinned=NULL WHERE pinned=?').run(m.id);

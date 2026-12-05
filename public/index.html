@@ -368,7 +368,7 @@ function editSheet(m){sheet(`<h3>تعديل الرسالة</h3><textarea class="
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#rbar')&&!e.target.closest('.bub'))hideBar()});
 // one compact message menu instead of a row of buttons
 function msgMenu(id){const m=msgs.find(x=>x.id===id);if(!m)return;const mine=m.user_id===me.id;const o=[['r','رد']];
- if(mine&&!m.deleted){o.push(['e','تعديل']);if(within15(m))o.push(['d','استرجاع'])}
+ if(mine&&!m.deleted){o.push(['e','تعديل']);o.push(['d','حذف عند الكل'])}
  if(!mine)o.push(['p','إبلاغ']);
  if(me.role==='owner'&&cur&&!cur.dm)o.push(['pin','تثبيت']);
  if(me.role==='owner'&&!mine){o.push(['d','حذف']);o.push(['ban','حظر '+m.nick])}
@@ -379,7 +379,7 @@ async function act(a,id){const m=msgs.find(x=>x.id===id);if(!m)return;
  if(a==='r'){replyTo=m;$('rptxt').textContent='رد على '+m.nick+': '+(m.body||'').slice(0,60);$('replying').classList.remove('hidden');$('msg').focus();return}
  if(a==='e'){editSheet(m);return}
  if(a==='h'){try{await api('/messages/'+id+'/hide',{method:'POST'});msgs=msgs.filter(x=>x.id!==id);render(false)}catch{alert('ما اتحذفتش')}return}
- if(a==='d'){if(!confirm(m.user_id===me.id?'تسترجع الرسالة؟ هتتشال للكل.':'تحذف الرسالة؟'))return;try{await api('/messages/'+id,{method:'DELETE'})}catch(x){if(x.code==='late')alert('مش ممكن تسترجع بعد 15 دقيقة، تقدر تحذفها من عندك بس')}return}
+ if(a==='d'){if(!confirm('حذف عند الكل؟ هتتشال للجميع.'))return;try{await api('/messages/'+id,{method:'DELETE'})}catch{alert('ما اتحذفتش، جرّب تاني')}return}
  if(a==='p'){const why=prompt('سبب البلاغ (اختياري)');if(why!==null)api('/messages/'+id+'/report',{method:'POST',body:{reason:why}}).then(()=>alert('وصل البلاغ لصاحب الموقع')).catch(()=>alert('ما اتبعتش، جرّب تاني'));return}
  if(a==='pin'){api('/admin/rooms/'+cur.id+'/pin',{method:'POST',body:{msg_id:id}}).catch(()=>alert('ما اتثبتتش'));return}
  if(a==='ban'){if(confirm('تحظر '+m.nick+'؟'))api('/users/'+m.user_id+'/ban',{method:'POST',body:{ban:true}}).then(()=>alert('اتحظر')).catch(()=>alert('ما اتحظرش'));return}}
