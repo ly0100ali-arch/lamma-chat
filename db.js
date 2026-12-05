@@ -72,6 +72,9 @@ CREATE INDEX IF NOT EXISTS lm_post_comments_p ON lm_post_comments(post_id, id);
 CREATE INDEX IF NOT EXISTS lm_reports_status ON lm_reports(status, id);
 `);
 if (!db.prepare("SELECT 1 x FROM lm_rooms WHERE kind='room'").get()) db.prepare("INSERT INTO lm_rooms (name) VALUES ('العامة')").run();
+// Turso keeps a local replica: after a write, pull it back before answering, or the next read
+// (owned items, coin balance) can still show the old state. No-op on a plain local sqlite file.
+db.syncNow = async () => { if (!URL_) return; try { await db.sync(); } catch (e) {} };
 module.exports = db;
 // boosts: added last, after lm_posts exists, so a fresh database gets the column too
 for (const q of [

@@ -495,7 +495,7 @@ app.get('/api/store', auth, (req, res) => {
     cats
   });
 });
-app.post('/api/shop/buy', auth, (req, res) => {
+app.post('/api/shop/buy', auth, async (req, res) => {
   const it = SHOP.find(x => x.key === String(req.body.key || '')); if (!it) return res.status(404).json({ error: 'nf' });
   const u = db.prepare(`SELECT ${U_COLS} FROM lm_users WHERE id=?`).get(req.user.id);
   if (it.kind === 'gift') return res.status(422).json({ error: 'gift' }); // coin gifts go through /api/coins/gift
@@ -522,9 +522,10 @@ app.post('/api/shop/buy', auth, (req, res) => {
   }
   if (free) { coinAdd(u.id, 0, 'شراء إداري مجاني: ' + it.name); audit(req.user.id, 'شراء إداري', it.name + ' (بدون خصم)'); }
   else if (price > 0) coinAdd(u.id, -price, 'شراء ' + it.name);
+  await db.syncNow();
   res.json({ ok: true, coins: coinsOf(u.id), boost, free });
 });
-app.post('/api/cosmetics', auth, (req, res) => {
+app.post('/api/cosmetics', auth, async (req, res) => {
   const key = String(req.body.key || ''), clear = String(req.body.clear || '');
   const cos = parseCos(db.prepare('SELECT cos FROM lm_users WHERE id=?').get(req.user.id).cos);
   if (clear) { if (!KINDNAME[clear]) return res.status(422).json({ error: 'kind' }); delete cos[clear]; }
@@ -534,13 +535,14 @@ app.post('/api/cosmetics', auth, (req, res) => {
     cos[it.kind] = it.value;
   }
   db.prepare('UPDATE lm_users SET cos=? WHERE id=?').run(JSON.stringify(cos), req.user.id);
+  await db.syncNow();
   res.json({ ok: true, cos });
 });
 app.get('/api/coins', auth, (req, res) => {
   const rows = db.prepare('SELECT delta,reason,created_at FROM lm_coins WHERE user_id=? ORDER BY id DESC LIMIT 60').all(req.user.id);
   res.json({ balance: coinsOf(req.user.id), rows });
 });
-app.post('/api/coins/gift', auth, (req, res) => {
+app.post('/api/coins/gift', auth, async (req, res) => {
   const to = Number(req.body.user_id), amount = Math.trunc(Number(req.body.amount));
   if (!Number.isFinite(amount) || amount < 10 || amount > 500) return res.status(422).json({ error: 'amount' });
   if (to === req.user.id) return res.status(422).json({ error: 'self' });
@@ -550,6 +552,7 @@ app.post('/api/coins/gift', auth, (req, res) => {
   if (sent + amount > 500) return res.status(429).json({ error: 'cap' });
   const me = db.prepare('SELECT nick FROM lm_users WHERE id=?').get(req.user.id), them = db.prepare('SELECT nick FROM lm_users WHERE id=?').get(to);
   coinAdd(req.user.id, -amount, 'هدية لـ ' + them.nick); coinAdd(to, amount, 'هدية من ' + me.nick);
+  await db.syncNow();
   res.json({ ok: true, coins: coinsOf(req.user.id) });
 });
 // ---------- achievements: earned by behaviour only, never bought, never a permission ----------
@@ -739,7 +742,7 @@ app.post('/api/admin/users/:id', auth, need('users.view'), (req, res) => {
   broadcast({ t: 'users' }); res.json({ ok: true });
 });
 // grant coins to a member: admin only, always audited, and the member hears about it
-app.post('/api/admin/grant', auth, need('gifts.grant'), (req, res) => {
+app.post('/api/admin/grant', auth, need('gifts.grant'), async (req, res) => {
   const id = Number(req.body.user_id), t = db.prepare('SELECT id,nick FROM lm_users WHERE id=?').get(id);
   if (!t) return res.status(404).json({ error: 'nf' });
   const amount = Math.trunc(Number(req.body.coins));
@@ -747,6 +750,7 @@ app.post('/api/admin/grant', auth, need('gifts.grant'), (req, res) => {
   coinAdd(id, amount, 'منحة من الإدارة');
   audit(req.user.id, 'منحة عملات', amount + ' عملة → ' + t.nick);
   sendUser(id, { t: 'notify', text: 'أهداك الإدارة: ' + amount + ' عملة' });
+  await db.syncNow();
   res.json({ ok: true, granted: amount + ' عملة' });
 });
 // more admin tools. Private 1:1 chats are never read: only counts of public-room messages are shown.
