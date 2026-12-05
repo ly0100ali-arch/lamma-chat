@@ -36,8 +36,8 @@ function tierOf(u) {
   const next = TIERS[i + 1];
   return { score, tier: TIERS[i].key, tier_name: TIERS[i].name, next: next ? { name: next.name, min: next.min } : null };
 }
-const pub = u => ({ id: u.id, nick: u.nick, color: u.color, role: u.role, ...tierOf(u) });
-const U_COLS = 'id,username,nick,color,role,banned,msg_count,active_days,bonus,status';
+const pub = u => ({ id: u.id, nick: u.nick, color: u.color, role: u.role, verified: !!u.verified, ...tierOf(u) });
+const U_COLS = 'id,username,nick,color,role,banned,msg_count,active_days,bonus,status,verified';
 
 function auth(req, res, next) {
   const tok = req.cookies.lm; if (!tok) return res.status(401).json({ error: 'auth' });
@@ -55,22 +55,23 @@ function startSession(res, uid) {
 function touchDay(u) { const d = today(); const r = db.prepare('SELECT last_day FROM lm_users WHERE id=?').get(u.id); if (r && r.last_day !== d) db.prepare('UPDATE lm_users SET last_day=?, active_days=active_days+1 WHERE id=?').run(d, u.id); }
 
 app.get('/healthz', (q, r) => r.send('ok'));
-app.get('/api/config', (q, r) => r.json({ inviteRequired: !!inviteCode(), ownerClaimable: !!OWNER_CODE && !db.prepare("SELECT 1 x FROM lm_users WHERE role='owner'").get(), tiers: TIERS }));
+app.get('/api/config', (q, r) => r.json({ inviteRequired: false, ownerClaimable: !!OWNER_CODE && !db.prepare("SELECT 1 x FROM lm_users WHERE role='owner'").get(), tiers: TIERS }));
 
 app.post('/api/signup', (req, res) => {
-  if (limited('su' + req.ip, 10, 600000)) return res.status(429).json({ error: 'slow' });
+  if (limited('su' + req.ip, 10, 600000) || limited('suall', 60, 3600000)) return res.status(429).json({ error: 'slow' });
   const username = clean(req.body.username, 20).toLowerCase(), nick = clean(req.body.nick, 24), pw = String(req.body.password || '');
   // the owner role is claimed only with the separate one-time setup code, and only while no owner exists
   const claim = String(req.body.owner_code || '').trim();
+  let verified = 0;
   const noOwner = !db.prepare("SELECT 1 x FROM lm_users WHERE role='owner'").get();
   const wantsOwner = !!claim;
   if (wantsOwner) { if (!OWNER_CODE || !noOwner || !sameStr(claim, OWNER_CODE)) return res.status(403).json({ error: 'owner_code' }); }
-  else { if (getSet('closed') === '1') return res.status(403).json({ error: 'closed' }); if (inviteCode() && String(req.body.invite || '').trim() !== inviteCode()) return res.status(403).json({ error: 'invite' }); }
+  else { if (getSet('closed') === '1') return res.status(403).json({ error: 'closed' }); const given = String(req.body.invite || '').trim(); if (given) { if (!inviteCode() || !sameStr(given, inviteCode())) return res.status(403).json({ error: 'invite' }); verified = 1; } }
   if (!/^[a-z0-9_]{3,20}$/.test(username)) return res.status(422).json({ error: 'username' });
   if (nick.length < 2) return res.status(422).json({ error: 'nick' });
   if (pw.length < 6) return res.status(422).json({ error: 'password' });
   if (db.prepare('SELECT 1 x FROM lm_users WHERE username=?').get(username)) return res.status(409).json({ error: 'taken' });
-  const r = db.prepare('INSERT INTO lm_users (username,nick,pass,color,role,last_day,active_days) VALUES (?,?,?,?,?,?,1)').run(username, nick, hash(pw), Math.floor(Math.random() * 8), wantsOwner ? 'owner' : 'member', today());
+  const r = db.prepare('INSERT INTO lm_users (username,nick,pass,color,role,last_day,active_days,verified) VALUES (?,?,?,?,?,?,1,?)').run(username, nick, hash(pw), Math.floor(Math.random() * 8), wantsOwner ? 'owner' : 'member', today(), verified);
   startSession(res, Number(r.lastInsertRowid)); broadcast({ t: 'users' }); res.json({ ok: true });
 });
 app.post('/api/login', (req, res) => {
@@ -141,7 +142,7 @@ app.post('/api/dm', auth, (req, res) => {
   const o = db.prepare('SELECT id uid,nick name,color FROM lm_users WHERE id=?').get(other);
   res.json({ id: row.room_id, ...o, unread: 0 });
 });
-const MSG = 'SELECT m.id,m.room_id,m.user_id,m.body,m.img,m.reply_to,m.created_at,u.nick,u.color,u.role,u.msg_count,u.active_days,u.bonus,r.body rbody,ru.nick rnick FROM lm_msgs m JOIN lm_users u ON u.id=m.user_id LEFT JOIN lm_msgs r ON r.id=m.reply_to LEFT JOIN lm_users ru ON ru.id=r.user_id';
+const MSG = 'SELECT m.id,m.room_id,m.user_id,m.body,m.img,m.reply_to,m.created_at,u.nick,u.color,u.role,u.msg_count,u.active_days,u.bonus,u.verified,r.body rbody,ru.nick rnick FROM lm_msgs m JOIN lm_users u ON u.id=m.user_id LEFT JOIN lm_msgs r ON r.id=m.reply_to LEFT JOIN lm_users ru ON ru.id=r.user_id';
 const shape = m => { const t = tierOf(m); const { msg_count, active_days, bonus, ...rest } = m; return { ...rest, tier: t.tier, tier_name: t.tier_name }; };
 app.get('/api/rooms/:id/messages', auth, (req, res) => {
   const id = Number(req.params.id); if (!canAccess(req.user.id, id)) return res.status(404).json({ error: 'room' });
@@ -197,6 +198,7 @@ app.post('/api/admin/users/:id', auth, owner, (req, res) => {
   const id = Number(req.params.id), t = db.prepare('SELECT id FROM lm_users WHERE id=?').get(id); if (!t) return res.status(404).json({ error: 'nf' });
   if (req.body.bonus !== undefined) { const b = Math.max(-100000, Math.min(100000, Math.trunc(Number(req.body.bonus)))); if (!Number.isFinite(b)) return res.status(422).json({ error: 'bonus' }); db.prepare('UPDATE lm_users SET bonus=? WHERE id=?').run(b, id); }
   if (req.body.role !== undefined) { if (id === req.user.id) return res.status(422).json({ error: 'self' }); if (!['member', 'owner'].includes(req.body.role)) return res.status(422).json({ error: 'role' }); db.prepare('UPDATE lm_users SET role=? WHERE id=?').run(req.body.role, id); }
+  if (req.body.verified !== undefined) { db.prepare('UPDATE lm_users SET verified=? WHERE id=?').run(req.body.verified ? 1 : 0, id); audit(req.user.id, req.body.verified ? 'منح التوثيق' : 'سحب التوثيق', 'عضو ' + id); }
   if (req.body.mute !== undefined) {
     if (id === req.user.id || db.prepare('SELECT role FROM lm_users WHERE id=?').get(id).role === 'owner') return res.status(422).json({ error: 'self' });
     const mins = Math.max(0, Math.min(60 * 24 * 30, Math.trunc(Number(req.body.mute)) || 0));
@@ -225,6 +227,12 @@ app.get('/api/admin/export.csv', auth, owner, (req, res) => {
   audit(req.user.id, 'تصدير الأعضاء', rows.length + ' عضو');
   res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="lamma-members.csv"' });
   res.send('\ufeffid,username,nick,role,status,points,tier,messages,active_days,joined\n' + rows.join('\n') + '\n');
+});
+app.post('/api/admin/users/:id/purge', auth, owner, (req, res) => {
+  const id = Number(req.params.id); if (id === req.user.id) return res.status(422).json({ error: 'self' });
+  const ids = db.prepare("SELECT m.id,m.room_id FROM lm_msgs m JOIN lm_rooms r ON r.id=m.room_id WHERE m.user_id=? AND r.kind='room'").all(id);
+  for (const m of ids) { db.prepare('UPDATE lm_rooms SET pinned=NULL WHERE pinned=?').run(m.id); db.prepare('DELETE FROM lm_msgs WHERE id=?').run(m.id); broadcastRoom(m.room_id, { t: 'del', id: m.id, room_id: m.room_id }); }
+  audit(req.user.id, 'حذف كل رسائل عضو', 'عضو ' + id + ' (' + ids.length + ' رسالة)'); res.json({ ok: true, deleted: ids.length });
 });
 app.post('/api/admin/invite', auth, owner, (req, res) => {
   if (req.body.action === 'rotate') { const c = 'lamma-' + crypto.randomBytes(6).toString('hex'); putSet('invite', c); putSet('closed', '0'); audit(req.user.id, 'تغيير كود الدعوة', ''); return res.json({ invite: c, closed: false }); }

@@ -29,6 +29,7 @@ for (const q of [
   "ALTER TABLE lm_msgs ADD COLUMN img TEXT",
   "ALTER TABLE lm_users ADD COLUMN muted_until INTEGER NOT NULL DEFAULT 0",
   "ALTER TABLE lm_rooms ADD COLUMN pinned INTEGER",
+  "ALTER TABLE lm_users ADD COLUMN verified INTEGER NOT NULL DEFAULT 0",
   "ALTER TABLE lm_users ADD COLUMN bio TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE lm_users ADD COLUMN status TEXT NOT NULL DEFAULT ''",
 ]) { try { db.exec(q); } catch (e) {} }
