@@ -90,10 +90,10 @@ const SHOP = [
   { key: 's_fr_leg', tier: 4, kind: 'frame', value: 'legend', name: 'إطار أسطوري', price: 1200 },
   { key: 'd1', tier: 1, kind: 'deco', value: 'd1', name: 'زخرفة ❦', price: 200 },
   { key: 'd2', tier: 1, kind: 'deco', value: 'd2', name: 'زخرفة ✦', price: 250 },
-  { key: 'd3', tier: 2, kind: 'deco', value: 'd3', name: 'زخرفة ༺ ༻', price: 300 },
+  { key: 'd3', tier: 2, kind: 'deco', value: 'd3', name: 'زخرفة ❖', price: 300 },
   { key: 'd4', tier: 2, kind: 'deco', value: 'd4', name: 'زخرفة ✿', price: 300 },
   { key: 'd5', tier: 2, kind: 'deco', value: 'd5', name: 'زخرفة ★', price: 400 },
-  { key: 'd6', tier: 2, kind: 'deco', value: 'd6', name: 'زخرفة ﴾ ﴿', price: 350 },
+  { key: 'd6', tier: 2, kind: 'deco', value: 'd6', name: 'زخرفة ✧', price: 350 },
   { key: 's_bo_post', tier: 1, kind: 'boost', value: 'post', name: 'تعزيز منشورك', price: 150 },
   { key: 's_bo_group', tier: 1, kind: 'boost', value: 'group', name: 'تعزيز مجموعتك', price: 250 },
 ];

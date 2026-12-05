@@ -320,8 +320,9 @@ const ERR={invite:'كود التوثيق غلط، سيبه فاضي لو مش م
 const TGCOL={bronze:'#c07a3e',silver:'#a9b4c2',gold:'#e3b341',platinum:'#58c8d6',diamond:'#6f9dff',elite:'#a97bff',legend:'#ff7a59'};
 const TG=(k,s=13)=>{const c=TGCOL[k];if(!c)return '';return `<svg class="tg" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2 20.2 5.4v6.4c0 5.2-3.5 8.9-8.2 10-4.7-1.1-8.2-4.8-8.2-10V5.4L12 2.2Z" fill="${c}"/><path d="M12 7.3l1.6 3.2 3.5.5-2.6 2.5.6 3.5-3.1-1.6-3.1 1.6.6-3.5-2.6-2.5 3.5-.5L12 7.3Z" fill="#0b1420" fill-opacity=".3"/></svg>`};
 // decorated display names: the ornament wraps the name the user typed; the name colour colours all of it
-const DECO={d1:['❦ ',' ❦'],d2:['✦ ',' ✦'],d3:['༺ ',' ༻'],d4:['✿ ',' ✿'],d5:['★ ',' ★'],d6:['﴾ ',' ﴿']};
-const nm=u=>{const d=u&&u.cos&&DECO[u.cos.deco];return d?d[0]+(u.nick||'')+d[1]:((u&&u.nick)||'')};
+const DECO={d1:['❦ ',' ❦'],d2:['✦ ',' ✦'],d3:['❖ ',' ❖'],d4:['✿ ',' ✿'],d5:['★ ',' ★'],d6:['✧ ',' ✧']};
+// the isolates keep the ornaments on the right sides of the name inside an RTL line
+const nm=u=>{const d=u&&u.cos&&DECO[u.cos.deco];return d?'\u2066'+d[0]+(u.nick||'')+d[1]+'\u2069':((u&&u.nick)||'')};
 const tb=u=>{const c=u.cos||{};return (u.role==='owner'?'<span class="tgown" title="صاحب الموقع">★</span>':'')+(c.title?`<span class="ttl">${esc(c.title)}</span>`:TG(u.tier))+(c.badge?`<span class="bdg">${esc(c.badge)}</span>`:'')+(c.ach&&ACHI[c.ach]?`<span class="ach">${ACHS(c.ach,13)}</span>`:'')+(u.verified?'<span class="vf" title="موثّق">✓</span>':'')};
 // level (points) and rank (cosmetic) never grant anything: role is the only permission, and only the admin panel sets it
 const isOwner=()=>!!me&&me.role==='owner', isAdmin=()=>!!me&&['owner','admin'].includes(me.role), isMod=()=>!!me&&['owner','admin','moderator'].includes(me.role);
