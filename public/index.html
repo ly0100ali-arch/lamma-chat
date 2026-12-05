@@ -151,7 +151,19 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
 .day{align-self:center;color:var(--mute);font-size:12px;background:var(--panel);padding:2px 10px;border-radius:99px;margin:10px 0 4px}
 .row{display:flex;gap:8px;align-items:flex-end;max-width:100%}
 .row.mine{flex-direction:row}
-.av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#0f1720;flex:none}
+.av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#0f1720;flex:none;position:relative}
+.av.lg{width:64px;height:64px;font-size:30px}
+/* frames: each rank gets its own look so the buyer sees what they get */
+.av::after{content:'';position:absolute;inset:-3px;border-radius:50%;pointer-events:none}
+.fr-bronze::after{box-shadow:0 0 0 2px #c07a3e}
+.fr-silver::after{box-shadow:0 0 0 1px #a9b4c2,0 0 0 3.5px rgba(169,180,194,.35)}
+.fr-gold::after{box-shadow:0 0 0 2px #e3b341,0 0 9px rgba(227,179,65,.55)}
+.fr-platinum::after{box-shadow:0 0 0 1px #58c8d6,inset 0 0 0 1.5px rgba(88,200,214,.75),0 0 8px rgba(88,200,214,.4)}
+.fr-diamond::after{background:conic-gradient(#6f9dff,#cfe0ff,#6f9dff,#cfe0ff,#6f9dff);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 calc(100% - 3px))}
+.fr-elite::after{background:conic-gradient(#a97bff,#ff9ae0,#a97bff,#ff9ae0,#a97bff);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 3.5px),#000 calc(100% - 3px));animation:frspin 4s linear infinite}
+.fr-legend::after{box-shadow:0 0 0 2px #ff7a59,0 0 0 5px rgba(255,122,89,.28),0 0 14px rgba(255,122,89,.5);animation:frpulse 2.4s ease-in-out infinite}
+@keyframes frspin{to{transform:rotate(360deg)}}
+@keyframes frpulse{0%,100%{opacity:1}50%{opacity:.55}}
 .av img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
 .av.lg img{border-radius:12px}
 .av.s{width:30px;height:30px;font-size:14px}
@@ -324,22 +336,28 @@ async function rewardsSheet(){const R=await api('/rewards');me=await api('/me');
 async function storeSheet(tab='frame'){
  const S=await api('/store'); me=await api('/me'); const cats=S.cats;
  const cur=cats.find(c=>c.key===tab)||cats[0];
- const staff=myCan('shop.free');
- const priceTag=it=>it.owned?'<span style="color:var(--ok);font-size:12px">مملوك</span>':(staff&&it.kind!=='gift'?'<b style="color:var(--accent);font-size:12px">مجاني (إدارة)</b>':`<b>${it.price}</b>`);
+ const priceTag=it=>it.owned?'<span style="color:var(--ok);font-size:12px">مملوك</span>':`<b>${it.price}</b>`;
  const act=it=>{
   if(it.kind==='gift') return `<button class="sm" data-sg="${it.gift}">ابعت</button>`;
-  if(it.kind==='boost') return `<button class="sm" data-sbu="${it.key}">${it.price}</button>`;
+  if(it.kind==='boost') return `<button class="sm" data-sbu="${it.key}">اشتري</button>`;
   if(it.owned) return it.equipped?'<span style="color:var(--ok);font-size:12px">مستخدم</span>':`<button class="sm" data-sus="${it.key}">استخدم</button>`;
   if(it.locked) return `<span class="sub" style="font-size:11.5px;margin:0">من رتبة ${esc(it.tier_name)}</span>`;
-  return `<button class="sm" data-sbuy="${it.key}">${myCan('shop.free')?'مجاني':it.price}</button>`;
+  return `<button class="sm" data-sbuy="${it.key}">اشتري</button>`;
  };
+ const prev=it=>{
+  if(it.kind==='frame') return av({nick:me.nick,avatar:me.avatar,color:me.color,cos:{frame:it.value}},'av s');
+  if(it.kind==='name') return `<span style="width:20px;height:20px;border-radius:50%;background:${esc(it.value)};display:inline-block;flex:none"></span>`;
+  if(it.kind==='badge') return `<span style="width:20px;text-align:center;color:var(--accent);font-size:15px">${esc(it.value)}</span>`;
+  if(it.kind==='title') return `<span class="ttl">${esc(it.value)}</span>`;
+  if(it.kind==='theme') return `<span style="width:20px;height:20px;border-radius:6px;background:linear-gradient(135deg,var(--accent),#0f1720);display:inline-block;flex:none"></span>`;
+  return `<span style="color:var(--accent)">${SIC(it.kind,18)}</span>`;};
  const owned=cur.items.filter(i=>i.owned);
  sheet(`<h3>المتجر</h3>
- <div class="lb" style="background:var(--panel2);border-radius:12px;padding:10px;border:0"><div class="nm" style="display:flex;align-items:center;gap:8px">${MIS2('crown','#e3b341',18)}<div>مميز النهاردة<div class="sub" style="font-size:11.5px;margin:0">${esc(S.featured.name)} · خصم 20%</div></div></div><div class="rws">${S.featured.owned?'<span style="color:var(--ok);font-size:12px">مملوك</span>':`<button class="sm" data-sbuy="${S.featured.key}">${myCan('shop.free')?'مجاني':S.featured.price} <span style="text-decoration:line-through;opacity:.55;font-size:11px">${S.featured.full}</span></button>`}</div></div>
+ <div class="lb" style="background:var(--panel2);border-radius:12px;padding:10px;border:0"><div class="nm" style="display:flex;align-items:center;gap:8px">${MIS2('crown','#e3b341',18)}<div>مميز النهاردة<div class="sub" style="font-size:11.5px;margin:0">${esc(S.featured.name)} · <b style="color:var(--accent)">${S.featured.price}</b> <span style="text-decoration:line-through;opacity:.6">${S.featured.full}</span></div></div></div><div class="rws">${S.featured.owned?'<span style="color:var(--ok);font-size:12px">مملوك</span>':`<button class="sm" data-sbuy="${S.featured.key}">اشتري</button>`}</div></div>
  <div style="display:flex;gap:6px;overflow-x:auto;margin:10px 0 6px;padding-bottom:2px">${cats.map(c=>`<button class="seg ${c.key===cur.key?'on':''}" data-st="${c.key}" style="white-space:nowrap;flex:none">${c.name}</button>`).join('')}</div>
  <div class="lb" style="border:0;padding:2px 2px 6px"><div class="nm">رصيدك</div><b>${S.coins} عملة</b></div>
- ${cur.items.length?cur.items.map(it=>`<div class="rw"><span style="display:flex;align-items:center;gap:8px"><span style="color:var(--accent)">${SIC(it.kind,18)}</span><span>${esc(it.name)}${it.kind==='boost'?'<div class="sub" style="font-size:11px;margin:0">24 ساعة</div>':''}</span></span><span class="rws">${priceTag(it)}${act(it)}</span></div>`).join(''):'<p class="sub" style="margin:0">مفيش حاجات هنا لسه.</p>'}
- ${owned.length?`<div class="sec">معاك</div>`+owned.map(it=>`<div class="rw"><span>${esc(it.name)}</span><span class="rws">${it.equipped?'<span style="color:var(--ok);font-size:12px">مستخدم</span>':`<button class="sm" data-sus="${it.key}">استخدم</button>`}</span></div>`).join(''):''}
+ ${cur.items.length?cur.items.map(it=>`<div class="rw"><span style="display:flex;align-items:center;gap:8px">${prev(it)}<span>${esc(it.name)}${it.kind==='boost'?'<div class="sub" style="font-size:11px;margin:0">24 ساعة</div>':''}</span></span><span class="rws">${priceTag(it)}${act(it)}</span></div>`).join(''):'<p class="sub" style="margin:0">مفيش حاجات هنا لسه.</p>'}
+ ${owned.length?`<div class="sec">معاك</div>`+owned.map(it=>`<div class="rw"><span style="display:flex;align-items:center;gap:8px">${prev(it)}<span>${esc(it.name)}</span></span><span class="rws">${it.equipped?'<span style="color:var(--ok);font-size:12px">مستخدم</span>':`<button class="sm" data-sus="${it.key}">استخدم</button>`}</span></div>`).join(''):''}
  <p class="sub" style="font-size:11.5px;margin:10px 0 0">كل حاجة هنا بالعملات بس. مفيش فلوس حقيقية ومفيش دفع.</p>${closeX}`);
  $('gs').querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>storeSheet(b.dataset.st));
  $('gs').querySelectorAll('[data-sbuy]').forEach(b=>b.onclick=async()=>{try{await saved(b,()=>api('/shop/buy',{method:'POST',body:{key:b.dataset.sbuy}}));me=await api('/me');boot2();storeSheet(cur.key)}catch(x){alert(x.code==='coins'?'رصيدك مش كفاية':x.code==='nopost'?'انشر منشور الأول وبعدين عزّزه':x.code==='nogroup'?'اعمل مجموعة الأول وبعدين عزّزها':x.code==='tier'?'الحاجة دي في رتبة أعلى':'ما اشتريتش')}});
@@ -383,8 +401,8 @@ const MIS2=(k,c,s=17)=>{const d=MISC2[k];return d?`<svg width="${s}" height="${s
 const MIS=(k,s=14)=>{const d=MISC[k];return d?`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px">${d}</svg>`:''};
 const ACHS=(k,s=15)=>{const d=ACHI[k];if(!d)return '';return `<svg class="achs" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${ACHC[k]}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`};
 const FRAMES={bronze:'#c07a3e',silver:'#a9b4c2',gold:'#e3b341',platinum:'#58c8d6',diamond:'#6f9dff',elite:'#a97bff',legend:'#ff7a59'};
-const ringOf=f=>{const c=FRAMES[f];if(!c)return '';return ['platinum','diamond','elite','legend'].includes(f)?`box-shadow:0 0 0 2px var(--panel),0 0 0 4px ${c};`:`box-shadow:0 0 0 2px ${c};`};
-const av=(u,c='av')=>`<div class="${c}" ${u.id?`data-u="${u.id}"`:''} style="background:${COLORS[u.color%8]};${u.cos&&u.cos.frame?ringOf(u.cos.frame):''}">${u.avatar?`<img src="${esc(u.avatar)}" alt="">`:esc([...u.nick][0]||'؟')}</div>`;
+const frCls=u=>{const f=u&&u.cos&&u.cos.frame;return FRAMES[f]?' fr-'+f:''};
+const av=(u,c='av',id='')=>`<div class="${c}${frCls(u)}"${id?` id="${id}"`:''} ${u.id?`data-u="${u.id}"`:''} style="background:${COLORS[u.color%8]}">${u.avatar?`<img src="${esc(u.avatar)}" alt="">`:esc([...u.nick][0]||'؟')}</div>`;
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function fmt(s){let h=esc(s);
  h=h.replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>');
@@ -412,7 +430,7 @@ async function boot(){
  if(!me){$('app').classList.add('hidden');$('auth').classList.remove('hidden');setMode(false);return}
  $('auth').classList.add('hidden');$('app').classList.remove('hidden');
  applyCos(me);
- $('meav').outerHTML=av(me,'av s').replace('class="av s"','class="av s" id="meav"');$('menm').innerHTML=esc(me.nick)+' <span class="tb">'+tb(me)+'</span>';
+ $('meav').outerHTML=av(me,'av s','meav');$('menm').innerHTML=esc(me.nick)+' <span class="tb">'+tb(me)+'</span>';
  await loadRooms();api('/announcement').then(r=>{ann=r.ann;drawAnn()}).catch(()=>{});
  const last=Number(localStorage.lmRoom);openRoom((rooms.find(r=>r.id===last)||rooms[0]).id);
  connect();
@@ -533,7 +551,7 @@ $('mform').onsubmit=async e=>{e.preventDefault();try{const r=await api('/rooms',
 document.addEventListener('click',e=>{const t=e.target.closest('[data-u]');if(t&&me)openProfile(Number(t.dataset.u))});
 async function openProfile(id){if(id===me.id)return showMe();let u;try{u=await api('/profile/'+id)}catch{return}
  const j=u.joined?new Date(u.joined.replace(' ','T')+'Z').toLocaleDateString('ar-EG',{day:'numeric',month:'long',year:'numeric'}):'';const n=u.next;const pct=n?Math.min(100,Math.round(u.score/n.min*100)):100;
- $('gs').style.background=BGS[u.cos&&u.cos.bg]||'';sheet(`<div style="text-align:center">${av(u,'av').replace('class="av"','class="av" style="width:64px;height:64px;font-size:30px;margin:0 auto 6px;background:'+COLORS[u.color%8]+'"').replace(/ data-u="\d+"/,'')}<h3 style="margin:4px 0">${esc(u.nick)} <span class="tb">${tb(u)}</span></h3><div class="sub" style="margin:0">@${esc(u.username)} · ${u.online?'🟢 متصل':'غير متصل'}</div><div class="sub" style="margin:2px 0 0;font-size:12px">${tierLine(u)}</div>${u.status?`<div style="margin-top:6px">${esc(u.status)}</div>`:''}</div>
+ $('gs').style.background=BGS[u.cos&&u.cos.bg]||'';sheet(`<div style="text-align:center"><div style="display:flex;justify-content:center;margin:0 auto 6px;width:64px">${av(u,'av lg').replace(/ data-u="\d+"/,'')}</div><h3 style="margin:4px 0">${esc(u.nick)} <span class="tb">${tb(u)}</span></h3><div class="sub" style="margin:0">@${esc(u.username)} · ${u.online?'🟢 متصل':'غير متصل'}</div><div class="sub" style="margin:2px 0 0;font-size:12px">${tierLine(u)}</div>${u.status?`<div style="margin-top:6px">${esc(u.status)}</div>`:''}</div>
  <div class="sec">نبذة</div><div>${u.bio?esc(u.bio):'<span class="sub">لسه ما كتبش حاجة.</span>'}</div>
  <div class="sec">الرتبة</div><div>${tb(u)} ${u.tier_name}${u.role_name&&u.role!=='member'?' · '+u.role_name:''} · ${u.score} نقطة</div><div class="bar"><div style="width:${pct}%"></div></div>
  <div class="sub" style="font-size:13px;margin:0">انضم ${j}</div>
@@ -709,7 +727,7 @@ async function settingsMore(){me=await api('/me');const n=me.next;const pct=n?Ma
  $('pth').onclick=()=>{const l=document.documentElement.dataset.theme!=='light';document.documentElement.dataset.theme=l?'light':'';localStorage.lmTheme=l?'light':'dark';$('pth').textContent=l?'☀️ الوضع الحالي: فاتح':'🌙 الوضع الحالي: غامق'};
  $('plo').onclick=logout;if($('prep'))$('prep').onclick=showReports;if($('padm'))$('padm').onclick=showHub}
 
-function boot2(){$('menm').innerHTML=esc(me.nick)+' <span class="tb">'+tb(me)+'</span>';const a=$('meav');a.style.background=COLORS[me.color%8];a.innerHTML=me.avatar?`<img src="${esc(me.avatar)}" alt="">`:esc([...me.nick][0])}
+function boot2(){$('menm').innerHTML=esc(me.nick)+' <span class="tb">'+tb(me)+'</span>';const a=$('meav');a.className='av s'+frCls(me);a.style.background=COLORS[me.color%8];a.innerHTML=me.avatar?`<img src="${esc(me.avatar)}" alt="">`:esc([...me.nick][0])}
 async function showReports(){const f=async()=>{const L=await api('/reports');sheet('<h3>🚩 البلاغات</h3>'+(L.length?L.map(r=>`<div class="lb" style="display:block"><b>${esc(r.author)}</b> <span class="sub" style="font-size:12px;margin:0">بلّغ ${esc(r.reporter)}</span><div style="margin:4px 0">${esc(r.body.slice(0,200))}</div>${r.reason?`<div class="sub" style="font-size:13px;margin:0">السبب: ${esc(r.reason)}</div>`:''}<div style="display:flex;gap:6px;margin-top:6px"><button class="sm" data-del="${r.msg_id}" data-id="${r.id}">حذف الرسالة</button><button class="sm red" data-ban="${r.author_id}" data-id="${r.id}">حظر العضو</button><button class="sm" data-ok="${r.id}">تجاهل</button></div></div>`).join(''):'<p class="sub">مفيش بلاغات.</p>')+closeX,f);
   const done=id=>api('/reports/'+id+'/resolve',{method:'POST'}).then(f);
   $('gs').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>api('/messages/'+b.dataset.del,{method:'DELETE'}).catch(()=>{}).then(()=>done(b.dataset.id)));

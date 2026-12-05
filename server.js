@@ -71,18 +71,18 @@ const BOXITEMS = [
 const SHOP = [
   { key: 's_bd_star', tier: 1, kind: 'badge', value: '★', name: 'شارة ★', price: 0 },
   { key: 's_ti_rookie', tier: 1, kind: 'title', value: 'عضو جديد', name: 'لقب عضو جديد', price: 0 },
-  { key: 's_ti_friend', tier: 2, kind: 'title', value: 'صاحب', name: 'لقب صاحب', price: 150 },
-  { key: 's_nm_teal', tier: 2, kind: 'name', value: '#7ee0d3', name: 'لون تركواز', price: 200 },
-  { key: 's_bg_slate', tier: 2, kind: 'bg', value: 'slate', name: 'خلفية رمادية', price: 250 },
-  { key: 's_fr_gold', tier: 3, kind: 'frame', value: 'gold', name: 'إطار ذهبي', price: 350 },
-  { key: 's_bd_leaf', tier: 3, kind: 'badge', value: '❁', name: 'شارة ❁', price: 300 },
-  { key: 's_nm_pink', tier: 4, kind: 'name', value: '#ff8fab', name: 'لون وردي', price: 450 },
-  { key: 's_stk_sea', tier: 4, kind: 'stickers', value: 'sea', name: 'ملصقات بحرية', price: 400 },
-  { key: 's_th_sea', tier: 4, kind: 'theme', value: 'sea', name: 'ثيم بحري', price: 500 },
-  { key: 's_fr_dia', tier: 5, kind: 'frame', value: 'diamond', name: 'إطار ماسي', price: 700 },
-  { key: 's_bg_violet', tier: 6, kind: 'bg', value: 'violet', name: 'خلفية بنفسجي', price: 800 },
-  { key: 's_th_rose', tier: 6, kind: 'theme', value: 'rose', name: 'ثيم وردي', price: 900 },
-  { key: 's_fr_leg', tier: 7, kind: 'frame', value: 'legend', name: 'إطار أسطوري', price: 1200 },
+  { key: 's_ti_friend', tier: 1, kind: 'title', value: 'صاحب', name: 'لقب صاحب', price: 150 },
+  { key: 's_nm_teal', tier: 1, kind: 'name', value: '#7ee0d3', name: 'لون تركواز', price: 200 },
+  { key: 's_bg_slate', tier: 1, kind: 'bg', value: 'slate', name: 'خلفية رمادية', price: 250 },
+  { key: 's_fr_gold', tier: 1, kind: 'frame', value: 'gold', name: 'إطار ذهبي', price: 350 },
+  { key: 's_bd_leaf', tier: 1, kind: 'badge', value: '❁', name: 'شارة ❁', price: 300 },
+  { key: 's_nm_pink', tier: 2, kind: 'name', value: '#ff8fab', name: 'لون وردي', price: 450 },
+  { key: 's_stk_sea', tier: 2, kind: 'stickers', value: 'sea', name: 'ملصقات بحرية', price: 400 },
+  { key: 's_th_sea', tier: 2, kind: 'theme', value: 'sea', name: 'ثيم بحري', price: 500 },
+  { key: 's_fr_dia', tier: 3, kind: 'frame', value: 'diamond', name: 'إطار ماسي', price: 700 },
+  { key: 's_bg_violet', tier: 3, kind: 'bg', value: 'violet', name: 'خلفية بنفسجي', price: 800 },
+  { key: 's_th_rose', tier: 3, kind: 'theme', value: 'rose', name: 'ثيم وردي', price: 900 },
+  { key: 's_fr_leg', tier: 4, kind: 'frame', value: 'legend', name: 'إطار أسطوري', price: 1200 },
   { key: 's_bo_post', tier: 1, kind: 'boost', value: 'post', name: 'تعزيز منشورك', price: 150 },
   { key: 's_bo_group', tier: 1, kind: 'boost', value: 'group', name: 'تعزيز مجموعتك', price: 250 },
 ];
@@ -486,12 +486,12 @@ app.get('/api/store', auth, (req, res) => {
   const cats = STORE_CATS.map(c => {
     let items;
     if (c.key === 'gift') items = GIFT_PACKS.map(g => ({ key: g.key, name: 'هدية ' + g.amount + ' عملة', price: g.amount, kind: 'gift', gift: g.amount, owned: false, equipped: false, locked: false }));
-    else items = SHOP.filter(x => x.kind === c.key).map(x => ({ key: x.key, name: x.name, price: free ? 0 : priceOf(x), full: priceOf(x), kind: x.kind, value: x.value, owned: owned.has(x.key), equipped: cos[x.kind] === x.value, locked: !free && tierIdx(u) < x.tier - 1, tier_name: TIERS[x.tier - 1].name }));
+    else items = SHOP.filter(x => x.kind === c.key).map(x => ({ key: x.key, name: x.name, price: priceOf(x), full: priceOf(x), kind: x.kind, value: x.value, owned: owned.has(x.key), equipped: cos[x.kind] === x.value, locked: tierIdx(u) < x.tier - 1, tier_name: TIERS[x.tier - 1].name }));
     return { key: c.key, name: c.name, items };
   });
   res.json({
-    coins: coinsOf(u.id), tier_name: TIERS[tierIdx(u)].name, free,
-    featured: { key: f.key, name: f.name, price: free ? 0 : priceOf(f), full: f.price, kind: f.kind, owned: owned.has(f.key) },
+    coins: coinsOf(u.id), tier_name: TIERS[tierIdx(u)].name,
+    featured: { key: f.key, name: f.name, price: priceOf(f), full: f.price, kind: f.kind, owned: owned.has(f.key) },
     cats
   });
 });
