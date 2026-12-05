@@ -346,6 +346,8 @@ const ACHI={week:'<path d="M12 20s-6.5-4.2-6.5-9A3.6 3.6 0 0 1 12 8.6 3.6 3.6 0 
  legend:'<path d="M4 7.5l3.5 2.5L12 5l4.5 5L20 7.5l-1.2 7H5.2L4 7.5Z"/><path d="M5.5 18h13"/>'};
 const ACHC={week:'#ff8fab',amb:'#6f9dff',maker:'#3ddc97',tech:'#7ee0d3',helper:'#3b8ef0',champ:'#ffd166',comm:'#b69cff',old:'#a9b4c2',giver:'#ff9f68',legend:'#ff7a59'};
 const MISC={medal:'<circle cx="12" cy="15" r="4.6"/><path d="M8.6 10.6 6 3.6h4l2 5M15.4 10.6 18 3.6h-4l-2 5"/>',gift:'<path d="M4.5 9.5h15v3h-15zM6 12.5v7h12v-7M12 9.5v10"/><path d="M9 9.5a2.2 2.2 0 1 1 0-4.4c1.6 0 3 4.4 3 4.4M15 9.5a2.2 2.2 0 1 0 0-4.4c-1.6 0-3 4.4-3 4.4"/>'};
+const MISC2={crown:'<path d="M4 7.5l3.5 2.5L12 5l4.5 5L20 7.5l-1.2 7H5.2L4 7.5Z"/><path d="M5.5 18h13"/>',medal:'<circle cx="12" cy="15.2" r="3.9"/><path d="M9 3.6l3 5.2 3-5.2"/>'};
+const MIS2=(k,c,s=17)=>{const d=MISC2[k];return d?`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px">${d}</svg>`:''};
 const MIS=(k,s=14)=>{const d=MISC[k];return d?`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px">${d}</svg>`:''};
 const ACHS=(k,s=15)=>{const d=ACHI[k];if(!d)return '';return `<svg class="achs" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${ACHC[k]}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`};
 const FRAMES={bronze:'#c07a3e',silver:'#a9b4c2',gold:'#e3b341',platinum:'#58c8d6',diamond:'#6f9dff',elite:'#a97bff',legend:'#ff7a59'};
@@ -608,7 +610,19 @@ function sheet(html,fn){$('gs').innerHTML=html;sheetFn=fn||null;$('gs').dataset.
 $('gm').onclick=e=>{if(e.target===$('gm')){$('gm').classList.add('hidden');sheetFn=null}};
 const closeX='<button class="link xclose" type="button" onclick="document.getElementById(\'gm\').classList.add(\'hidden\')">إغلاق</button>';
 const row=(u,extra='')=>`<div class="lb">${av(u,'av s')}<div class="nm">${esc(u.nick)} <span class="tb">${tb(u)}</span></div>${extra}</div>`;
-async function showLB(){closeSide();const f=async()=>{const L=await api('/leaderboard');sheet('<h3>🏆 المتصدرين</h3><p class="sub" style="font-size:13px;margin:0 0 8px">النقاط = رسالة بنقطة + 10 نقاط عن كل يوم بتدخل فيه. الرتب بالنشاط بس ومفيش حاجة بتتشترى.</p>'+L.map((u,i)=>`<div class="lb"><div class="rk">${['🥇','🥈','🥉'][i]||i+1}</div>${av(u,'av s')}<div class="nm">${esc(u.nick)} <span class="tb">${tb(u)}</span><div style="font-size:12px;color:var(--mute)">${u.tier_name}</div></div><div class="sc">${u.score}</div></div>`).join('')+closeX,f)};f().catch(()=>{})}
+async function showLB(tab='top'){closeSide();const f=async()=>{
+ const tabs=`<div style="display:flex;gap:8px;margin:0 0 10px"><button class="seg ${tab==='top'?'on':''}" data-lt="top">المتصدرين</button><button class="seg ${tab==='rich'?'on':''}" data-lt="rich">قائمة الأثرياء</button></div>`;
+ let body='';
+ if(tab==='rich'){const L=await api('/rich');
+  const mark=r=>r===1?MIS2('crown','#e3b341',19):`<span style="font-weight:800;font-size:15px;color:${r===2?'#a9b4c2':r===3?'#c07a3e':'var(--mute)'}">${r}</span>`;
+  body=`<p class="sub" style="font-size:12.5px;margin:0 0 8px">الترتيب بعدد العملات اللي اتصرفت على الهدايا. اللي بيدي أكتر بيطلع فوق.</p>`+
+   (L.map(u=>`<div class="lb"><div class="rk">${mark(u.rank)}</div>${av(u,'av s')}<div class="nm" style="color:${(u.cos&&u.cos.name)||COLORS[u.color%8]}">${esc(u.nick)}<span class="tb">${tb(u)}</span><div style="font-size:11.5px;color:var(--mute)">${esc(u.tier_name||'')}</div></div><div class="sc">${u.spent}</div></div>`).join('')||'<p class="sub" style="margin:0">لسه محدش بعت هدايا. أول واحد يبعت هدية هيبقى أول واحد هنا.</p>');
+ } else {const L=await api('/leaderboard');
+  body=`<p class="sub" style="font-size:13px;margin:0 0 8px">النقاط = رسالة بنقطة + 10 نقاط عن كل يوم بتدخل فيه. الرتب بالنشاط بس ومفيش حاجة بتتشترى.</p>`+
+   L.map((u,i)=>`<div class="lb"><div class="rk">${i+1}</div>${av(u,'av s')}<div class="nm">${esc(u.nick)} <span class="tb">${tb(u)}</span><div style="font-size:12px;color:var(--mute)">${u.tier_name}</div></div><div class="sc">${u.score}</div></div>`).join('');}
+ sheet(`<h3>المتصدرين</h3>${tabs}${body}${closeX}`,f);
+ $('gs').querySelectorAll('[data-lt]').forEach(b=>b.onclick=()=>showLB(b.dataset.lt));
+};f().catch(()=>{})}
 async function showMembers(){closeSide();const f=async()=>{const L=await api('/users');sheet('<h3>👥 الأعضاء</h3>'+L.map(u=>row(u,u.id===me.id?'<span class="sub" style="margin:0">إنت</span>':`<button class="sm" data-dm="${u.id}">💬 رسالة</button>`)+'').join('')+closeX,f);$('gs').querySelectorAll('[data-dm]').forEach(b=>b.onclick=async()=>{const r=await api('/dm',{method:'POST',body:{user_id:Number(b.dataset.dm)}});if(!rooms.find(x=>x.id===r.id))rooms.push({...r,dm:true});$('gm').classList.add('hidden');openRoom(r.id)})};f().catch(()=>{})}
 async function showMe(){closeSide();me=await api('/me');const bio=(await api('/profile/'+me.id)).bio||'';const line=(bio||me.status||'').slice(0,60);
  sheet(`<h3>حسابي</h3>

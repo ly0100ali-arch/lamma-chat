@@ -235,6 +235,14 @@ app.get('/api/users', auth, (req, res) => {
   res.json(db.prepare(`SELECT ${U_COLS} FROM lm_users WHERE banned=0 ORDER BY nick`).all().map(u => ({ ...pub(u), online: u.hide_online ? false : on.has(u.id) })));
 });
 
+// قائمة الأثرياء: ranked by coins GIVEN as gifts (not by balance), balance breaks ties
+app.get('/api/rich', auth, (req, res) => {
+  const rows = db.prepare(`SELECT u.id,u.nick,u.color,u.role,u.verified,u.cos,u.msg_count,u.active_days,u.bonus,
+    COALESCE((SELECT SUM(-c.delta) FROM lm_coins c WHERE c.user_id=u.id AND c.delta<0 AND c.reason LIKE 'هدية لـ%'),0) spent,
+    COALESCE((SELECT SUM(c.delta) FROM lm_coins c WHERE c.user_id=u.id),0) balance
+    FROM lm_users u WHERE u.banned=0 ORDER BY spent DESC, balance DESC, u.id ASC LIMIT 50`).all();
+  res.json(rows.map((r, i) => ({ ...pub(r), rank: i + 1, spent: r.spent, balance: r.balance })));
+});
 app.get('/api/leaderboard', auth, (req, res) => {
   const on = new Set([...clients.values()].map(u => u.id));
   const rows = db.prepare(`SELECT ${U_COLS} FROM lm_users WHERE banned=0`).all().map(u => ({ ...pub(u), online: on.has(u.id) }));
