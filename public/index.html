@@ -24,6 +24,20 @@ html[data-ct=rose]{--mine:#8a2f52;--theirs:#4a1f30}
 .rw{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 2px;border-bottom:1px solid var(--line);font-size:14px}
 .rw .rws{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px;flex:none}
 .coinchip{font-size:12px;color:var(--mute);font-weight:700}
+.post{border-bottom:1px solid var(--line);padding:10px 0}
+.ph{display:flex;align-items:center;gap:8px}
+.ph .pn{font-weight:700;font-size:14px;display:flex;align-items:center;gap:2px}
+.ph .px{margin-inline-start:auto;background:none;border:0;color:var(--danger);font:inherit;font-size:12px;padding:4px}
+.pt{margin:8px 0 0;font-size:14.5px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word}
+.post .pic{margin-top:8px;max-width:100%;border-radius:12px;display:block}
+.pa{display:flex;gap:14px;margin-top:8px}
+.pa button{background:none;border:0;color:var(--mute);font:inherit;font-size:13px;padding:2px 0}
+.pa button.on{color:var(--danger)}
+.pcs{margin-top:6px}
+.pc{font-size:13px;color:var(--mute);padding:2px 0}
+.pc b{color:var(--text)}
+.pcf{display:flex;gap:6px;margin-top:6px}
+.pcf input{flex:1;font-size:13px}
 html[data-theme=light] .bub .rp{background:rgba(0,0,0,.05)}
 html[data-theme=light] .acts button{background:rgba(0,0,0,.08)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -223,7 +237,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
  <aside class="side" id="side">
   <div class="brand" dir="ltr"><i>W</i><b>WAVIO</b></div>
   <div class="me"><div class="av s" id="meav"></div><div class="nm" id="menm"></div></div>
-  <div class="tools"><button id="b-lb">🏆 المتصدرين</button><button id="b-mem">👥 الأعضاء</button><button id="b-me">⚙️ حسابي</button></div>
+  <div class="tools"><button id="b-feed">📰 المنشورات</button><button id="b-lb">🏆 المتصدرين</button><button id="b-mem">👥 الأعضاء</button><button id="b-me">⚙️ حسابي</button></div>
   <div class="sbox"><input class="in" id="sq" placeholder="بحث في الأشخاص والغرف والرسائل" autocomplete="off"></div>
   <div class="rooms" id="rooms"></div>
   <div class="online"><h2 style="padding:6px 0">متصل الآن <span id="oncount"></span></h2><div id="onlist"></div></div>
@@ -243,6 +257,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
    <button type="button" class="radbtn" id="radb" aria-label="الراديو"></button>
    <div class="pill"><button type="button" class="emb" id="emobtn" aria-label="إيموجي"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="8.7" cy="9.9" r="1.15" fill="currentColor" stroke="none"/><circle cx="15.3" cy="9.9" r="1.15" fill="currentColor" stroke="none"/><path d="M8.1 14.2a4.7 4.7 0 0 0 7.8 0"/></svg></button><textarea id="msg" rows="1" maxlength="1000" placeholder="اكتب هنا..." enterkeyhint="send"></textarea></div>
    <input type="file" id="file" accept="image/*" class="hidden">
+   <input type="file" id="ffile" accept="image/*" class="hidden">
    <audio id="rad" preload="none"></audio>
   </form>
  </section>
@@ -655,6 +670,28 @@ $('radb').onclick=()=>{if($('gs').dataset.k==='radio'&&!$('gm').classList.contai
 if(radSt)$('rad').src=radSt;
 ['playing','pause','ended','error'].forEach(ev=>$('rad').addEventListener(ev,()=>{drawRad();if(ev==='error')radErr();if($('gs').dataset.k==='radio'&&!$('gm').classList.contains('hidden')){const b=$('rplay');if(b)b.textContent=radOn()?'إيقاف مؤقت':'تشغيل'}}));
 drawRad();
+// the feed: its own section off the sidebar. posts with an image, likes, comments, delete your own.
+let pendingFeedImg=null;
+const postHTML=p=>`<div class="post" data-pid="${p.id}"><div class="ph">${av(p,'av s')}<div><div class="pn">${esc(p.nick)}<span class="tb">${tb(p)}</span></div><div class="sub" style="font-size:11px;margin:0">${tm(p.created_at)}</div></div>${(p.user_id===me.id||me.role==='owner')?`<button class="px" data-del="${p.id}">حذف</button>`:''}</div>${p.body?`<div class="pt">${linkify(p.body)}</div>`:''}${p.img?`<img class="pic" loading="lazy" src="${p.img}" alt="صورة">`:''}<div class="pa"><button data-like="${p.id}" class="${p.mine?'on':''}">♥ ${p.likes}</button><button data-cm="${p.id}">تعليق ${p.comments}</button></div><div class="pcs">${(p.last||[]).map(c=>`<div class="pc"><b>${esc(c.nick)}</b> ${esc(c.body)}</div>`).join('')}</div><div class="pcf hidden" data-cf="${p.id}"><input class="in" placeholder="اكتب تعليق..." maxlength="300"><button class="sm" data-send="${p.id}">إرسال</button></div></div>`;
+async function feedSheet(){
+ let P=[];try{P=await api('/posts')}catch{}
+ sheet(`<h3>المنشورات</h3><textarea class="in" id="fbody" rows="3" maxlength="1000" placeholder="اكتب حاجة..." style="resize:vertical"></textarea>
+ <div style="display:flex;gap:8px;margin-top:8px"><button class="sm" id="fimg" style="flex:1;margin:0">صورة</button><button class="sm w" id="fpost" style="flex:1;margin:0">انشر</button></div><div id="fprev"></div>
+ <div id="flist" style="margin-top:10px">${P.length?P.map(postHTML).join(''):'<p class="sub">مفيش منشورات لسه.</p>'}</div>${closeX}`);
+ const wire=()=>{
+  $('gs').querySelectorAll('[data-like]').forEach(b=>b.onclick=async()=>{try{const r=await api('/posts/'+b.dataset.like+'/like',{method:'POST'});b.textContent='♥ '+r.likes;b.classList.toggle('on',r.mine)}catch{}});
+  $('gs').querySelectorAll('[data-cm]').forEach(b=>b.onclick=()=>{const f=$('gs').querySelector('[data-cf="'+b.dataset.cm+'"]');f.classList.toggle('hidden');if(!f.classList.contains('hidden'))f.querySelector('input').focus()});
+  $('gs').querySelectorAll('[data-send]').forEach(b=>b.onclick=async()=>{const f=b.closest('.pcf'),v=f.querySelector('input').value.trim();if(!v)return;try{await api('/posts/'+b.dataset.send+'/comments',{method:'POST',body:{body:v}});await refreshFeed()}catch(x){alert(x.code==='slow'?'استنى شوية':'ما اتبعتش')}});
+  $('gs').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{if(!confirm('تحذف المنشور؟'))return;try{await api('/posts/'+b.dataset.del,{method:'DELETE'});await refreshFeed()}catch{alert('ما اتحذفش')}});
+ };
+ const refreshFeed=async()=>{let L=[];try{L=await api('/posts')}catch{};$('flist').innerHTML=L.length?L.map(postHTML).join(''):'<p class="sub">مفيش منشورات لسه.</p>';wire()};
+ wire();
+ $('fimg').onclick=()=>$('ffile').click();
+ $('fpost').onclick=async()=>{const v=$('fbody').value.trim();if(!v&&!pendingFeedImg)return;
+  try{await saved($('fpost'),()=>api('/posts',{method:'POST',body:{body:v,img:pendingFeedImg}}));pendingFeedImg=null;$('fprev').innerHTML='';$('fbody').value='';await refreshFeed()}catch(x){alert(x.code==='slow'?'استنى شوية':'ما اتنشرش')}};
+}
+$('ffile').onchange=()=>{const f=$('ffile').files[0];$('ffile').value='';if(!f)return;const im=new Image();im.onload=()=>{let w=im.width,h=im.height;const k=Math.min(1,900/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(im,0,0,w,h);let q=.75,d;do{d=c.toDataURL('image/jpeg',q);q-=.1}while(d.length>280000&&q>.2);if(d.length>290000)return alert(ERR.img);pendingFeedImg=d;$('fprev').innerHTML='<img src="'+d+'" style="max-width:100%;border-radius:12px;margin-top:8px;display:block" alt="صورة">'};im.onerror=()=>alert(ERR.img);im.src=URL.createObjectURL(f)};
+$('b-feed').onclick=()=>{closeSide();feedSheet()};
 $('b-lb').onclick=showLB;$('b-mem').onclick=showMembers;$('b-me').onclick=showMe;
 // images: resize in the browser, keep it small
 // image picking now lives in the ＋ menu

@@ -469,6 +469,57 @@ app.post('/api/coins/gift', auth, (req, res) => {
   coinAdd(req.user.id, -amount, 'هدية لـ ' + them.nick); coinAdd(to, amount, 'هدية من ' + me.nick);
   res.json({ ok: true, coins: coinsOf(req.user.id) });
 });
+// ---------- the feed: posts, likes, comments. its own section, nothing added to the chat screen ----------
+const POSTQ = `SELECT p.id,p.body,p.img,p.created_at,p.user_id,u.nick,u.color,u.role,u.msg_count,u.active_days,u.bonus,u.verified,u.cos,
+  (SELECT COUNT(*) FROM lm_post_likes l WHERE l.post_id=p.id) likes,
+  (SELECT COUNT(*) FROM lm_post_comments c WHERE c.post_id=p.id) comments,
+  EXISTS(SELECT 1 FROM lm_post_likes l WHERE l.post_id=p.id AND l.user_id=?) mine
+  FROM lm_posts p JOIN lm_users u ON u.id=p.user_id WHERE p.deleted=0`;
+function postShape(r, uid) {
+  const t = tierOf(r);
+  const cs = db.prepare('SELECT c.id,c.body,c.created_at,u.nick,u.color,u.role,u.msg_count,u.active_days,u.bonus,u.verified,u.cos FROM lm_post_comments c JOIN lm_users u ON u.id=c.user_id WHERE c.post_id=? ORDER BY c.id DESC LIMIT 3').all(r.id).reverse()
+    .map(c => { const ct = tierOf(c); return { id: c.id, body: c.body, created_at: c.created_at, nick: c.nick, color: c.color, role: c.role, verified: !!c.verified, cos: parseCos(c.cos), tier: ct.tier, tier_name: ct.tier_name, level: ct.level }; });
+  return { id: r.id, body: r.body, img: r.img, created_at: r.created_at, user_id: r.user_id, nick: r.nick, color: r.color, role: r.role, verified: !!r.verified, cos: parseCos(r.cos), tier: t.tier, tier_name: t.tier_name, level: t.level, likes: r.likes, comments: r.comments, mine: !!r.mine, last: cs };
+}
+app.get('/api/posts', auth, (req, res) => {
+  const before = Number(req.query.before) || 0;
+  const rows = db.prepare(POSTQ + (before ? ' AND p.id<?' : '') + ' ORDER BY p.id DESC LIMIT 20').all(req.user.id, ...(before ? [before] : []));
+  res.json(rows.map(r => postShape(r, req.user.id)));
+});
+app.post('/api/posts', auth, (req, res) => {
+  if (limited('po' + req.user.id, 10, 300000)) return res.status(429).json({ error: 'slow' });
+  const body = String(req.body.body || '').replace(/\r/g, '').trim().slice(0, 1000);
+  const img = req.body.img ? String(req.body.img) : null;
+  if (img && (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(img) || img.length > 300000)) return res.status(422).json({ error: 'img' });
+  if (!body && !img) return res.status(422).json({ error: 'empty' });
+  const r = db.prepare('INSERT INTO lm_posts (user_id,body,img) VALUES (?,?,?)').run(req.user.id, body, img);
+  const row = db.prepare(POSTQ + ' AND p.id=?').get(req.user.id, Number(r.lastInsertRowid));
+  res.json(postShape(row, req.user.id));
+});
+app.delete('/api/posts/:id', auth, (req, res) => {
+  const id = Number(req.params.id), p = db.prepare('SELECT user_id FROM lm_posts WHERE id=? AND deleted=0').get(id);
+  if (!p) return res.status(404).json({ error: 'nf' });
+  if (p.user_id !== req.user.id && req.user.role !== 'owner') return res.status(403).json({ error: 'owner' });
+  db.prepare('UPDATE lm_posts SET deleted=1 WHERE id=?').run(id); res.json({ ok: true });
+});
+app.post('/api/posts/:id/like', auth, (req, res) => {
+  const id = Number(req.params.id);
+  if (!db.prepare('SELECT 1 x FROM lm_posts WHERE id=? AND deleted=0').get(id)) return res.status(404).json({ error: 'nf' });
+  const has = db.prepare('SELECT 1 x FROM lm_post_likes WHERE post_id=? AND user_id=?').get(id, req.user.id);
+  if (has) db.prepare('DELETE FROM lm_post_likes WHERE post_id=? AND user_id=?').run(id, req.user.id);
+  else db.prepare('INSERT INTO lm_post_likes (post_id,user_id) VALUES (?,?)').run(id, req.user.id);
+  const n = db.prepare('SELECT COUNT(*) n FROM lm_post_likes WHERE post_id=?').get(id).n;
+  res.json({ ok: true, likes: n, mine: !has });
+});
+app.post('/api/posts/:id/comments', auth, (req, res) => {
+  const id = Number(req.params.id), body = String(req.body.body || '').replace(/\r/g, '').trim().slice(0, 300);
+  if (!db.prepare('SELECT 1 x FROM lm_posts WHERE id=? AND deleted=0').get(id)) return res.status(404).json({ error: 'nf' });
+  if (!body) return res.status(422).json({ error: 'empty' });
+  if (limited('pc' + req.user.id, 30, 300000)) return res.status(429).json({ error: 'slow' });
+  db.prepare('INSERT INTO lm_post_comments (post_id,user_id,body) VALUES (?,?,?)').run(id, req.user.id, body);
+  const row = db.prepare(POSTQ + ' AND p.id=?').get(req.user.id, id);
+  res.json(postShape(row, req.user.id));
+});
 app.post('/api/privacy', auth, (req, res) => {
   const hide = req.body.hide_online ? 1 : 0;
   const pol = req.body.dm_policy === 'nobody' ? 'nobody' : 'all';
