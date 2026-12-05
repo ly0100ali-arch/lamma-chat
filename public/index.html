@@ -240,7 +240,7 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
   <div class="tools"><button id="b-feed">📰 المنشورات</button><button id="b-lb">🏆 المتصدرين</button><button id="b-mem">👥 الأعضاء</button><button id="b-me">⚙️ حسابي</button></div>
   <div class="sbox"><input class="in" id="sq" placeholder="بحث في الأشخاص والغرف والرسائل" autocomplete="off"></div>
   <div class="rooms" id="rooms"></div>
-  <div class="online"><h2 style="padding:6px 0">متصل الآن <span id="oncount"></span></h2><div id="onlist"></div></div>
+  <div class="online"><button class="sm w" id="b-on" style="margin:0">متصل الآن <span id="oncount"></span></button></div>
  </aside>
  <section class="main">
   <div class="top"><button class="ibtn menu" id="menu" aria-label="القائمة">☰</button><h1 id="rname"></h1><small id="rcount"></small><button class="ibtn hidden" id="gadm" title="إدارة المجموعة" style="width:auto;padding:0 12px;font-size:13px">إدارة</button><button class="ibtn hidden" id="leave" title="خروج من المجموعة" style="width:auto;padding:0 12px;font-size:13px">خروج</button></div>
@@ -442,7 +442,12 @@ function connect(){if(es)es.close();es=new EventSource('/api/stream');
   else if(d.t==='users'){if(!$('gm').classList.contains('hidden')&&sheetFn)sheetFn()}
   else if(d.t==='presence'){online=d.users;drawOnline()}
   else if(d.t==='typing'){if(cur&&d.room_id===cur.id&&d.id!==me.id){typers[d.id]={nick:d.nick,t:Date.now()};drawTyping()}}}}
-function drawOnline(){$('oncount').textContent='('+online.length+')';$('onlist').innerHTML=online.map(u=>`<div class="on-item"><span class="dot"></span>${esc(u.nick)}${u.id===me.id?' (إنت)':''}</div>`).join('');$('rcount').textContent=online.length+' متصل'}
+function drawOnline(){$('oncount').textContent='('+online.length+')';$('rcount').textContent=online.length+' متصل'}
+async function onlineSheet(){let L=[];try{L=(await api('/users')).filter(u=>online.some(o=>o.id===u.id))}catch{}
+ closeSide();
+ sheet(`<h3>متصل الآن (${L.length})</h3>${L.length?L.map(u=>`<div class="lb">${av(u,'av s')}<div class="nm" style="color:${(u.cos&&u.cos.name)||COLORS[u.color%8]}">${esc(u.nick)}<span class="tb">${tb(u)}</span></div>${u.id===me.id?'<span class="sub" style="margin:0;font-size:12px">إنت</span>':`<button class="sm" data-odm="${u.id}">رسالة</button>`}</div>`).join(''):'<p class="sub">محدش متصل غيرك.</p>'}${closeX}`);
+ $('gs').querySelectorAll('[data-odm]').forEach(b=>b.onclick=async()=>{try{const r=await api('/dm',{method:'POST',body:{user_id:Number(b.dataset.odm)}});if(!rooms.find(x=>x.id===r.id))rooms.push({...r,dm:true});$('gm').classList.add('hidden');openRoom(r.id)}catch{}})}
+$('b-on').onclick=()=>onlineSheet();
 function drawTyping(){const n=Object.values(typers).filter(x=>Date.now()-x.t<4000).map(x=>x.nick);$('typing').textContent=n.length?n.join('، ')+(n.length>1?' بيكتبوا...':' بيكتب...'):''}
 setInterval(drawTyping,1500);
 let title=document.title;function notify(m){if(document.hidden){document.title='● رسالة جديدة - WAVIO'}}
