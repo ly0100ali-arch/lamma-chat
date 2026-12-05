@@ -89,6 +89,8 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
 .in:focus{border-color:var(--accent)}
 .btn{width:100%;margin-top:18px;background:var(--accent);color:var(--accent-ink);border:0;border-radius:12px;padding:13px;font-weight:700}
 .btn:disabled{opacity:.6}
+.btn.ok,.sm.ok{background:var(--ok)!important;color:#06281a!important}
+.btn.bad,.sm.bad{background:var(--danger)!important;color:#fff!important}
 .link{background:none;border:0;color:var(--accent);padding:8px;margin-top:8px;width:100%}
 .err{color:var(--danger);min-height:22px;margin:10px 0 0;font-size:14px}
 /* app */
@@ -150,9 +152,9 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
 .sheet .sw{display:flex;gap:8px;margin-top:6px}
 .swrow{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;background:var(--panel2);border:0;border-radius:12px;padding:11px 12px;margin-top:8px;color:var(--text);font:inherit;text-align:start}
 .swrow .lbl{font-size:14px}
-.sw{width:46px;height:27px;border-radius:20px;background:var(--line);display:flex;align-items:center;padding:3px;flex:none}
-.sw.on{background:var(--accent);justify-content:flex-end}
-.sw i{width:21px;height:21px;border-radius:50%;background:#fff;display:block}
+.tgl{width:46px;height:27px;border-radius:20px;background:var(--line);display:flex;align-items:center;padding:3px;flex:none}
+.tgl.on{background:var(--accent);justify-content:flex-end}
+.tgl i{width:21px;height:21px;border-radius:50%;background:#fff;display:block}
 .seg{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 6px;color:var(--text);font:inherit;font-size:13px;flex:1}
 .seg.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
 .sheet .xclose{position:sticky;bottom:-18px;display:block;width:100%;background:var(--panel);padding:10px 0 6px;margin-top:6px;z-index:2}
@@ -305,7 +307,7 @@ $('plusbtn').onclick=()=>{sheet(`<h3>المزيد</h3><button class="btn" id="pi
 // saved quick replies: tap one to drop it in the box, save whatever is in the box now
 async function quickSheet(){let L=[];try{L=await api('/quick')}catch{}
  sheet(`<h3>⚡ ردود سريعة</h3><p class="sub" style="font-size:13px;margin:0 0 6px">اضغط على رد يحط في الخانة، وتقدر تعدله قبل ما تبعته.</p>${L.length?L.map(q=>`<div class="lb"><div class="nm" style="white-space:normal">${esc(q.body)}</div><button class="sm" data-q="${q.id}">حطّه</button><button class="sm red" data-qd="${q.id}">حذف</button></div>`).join(''):'<p class="sub" style="margin:0;font-size:13px">لسه مفيش ردود محفوظة.</p>'}<button class="sm w" id="qsave">احفظ اللي في الخانة</button><p class="err" id="qe" style="min-height:0;margin:6px 0 0"></p>${closeX}`);
- $('qsave').onclick=async()=>{const t=$('msg').value.trim();if(!t){$('qe').textContent='اكتب الرد في الخانة الأول';return}try{await api('/quick',{method:'POST',body:{body:t}});quickSheet()}catch(x){$('qe').textContent=x.code==='toomany'?'وصلت 20 رد محفوظ، امسح واحد':'ما اتحفظش'}};
+ $('qsave').onclick=async()=>{const t=$('msg').value.trim();if(!t){$('qe').textContent='اكتب الرد في الخانة الأول';return}try{await saved($('qsave'),()=>api('/quick',{method:'POST',body:{body:t}}));quickSheet()}catch(x){$('qe').textContent=x.code==='toomany'?'وصلت 20 رد محفوظ، امسح واحد':'ما اتحفظش'}};
  $('gs').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const q=L.find(x=>String(x.id)===b.dataset.q);if(!q)return;const ta=$('msg');ta.value=(ta.value.trim()?ta.value.trim()+' ':'')+q.body;$('gm').classList.add('hidden');grow();ta.focus()});
  $('gs').querySelectorAll('[data-qd]').forEach(b=>b.onclick=async()=>{try{await api('/quick/'+b.dataset.qd+'/delete',{method:'POST'});quickSheet()}catch{$('qe').textContent='ما اتمسحش'}})}
 $('fmtbar').onclick=e=>{const b=e.target.closest('button[data-f]');if(!b)return;const t=$('msg'),m=b.dataset.f,s0=t.selectionStart,e0=t.selectionEnd,v=t.value;
@@ -433,12 +435,17 @@ async function groupAdmin(id){id=id||(cur&&cur.id);if(!id)return;let L=[];try{L=
  const g=rooms.find(r=>r.id===id);const nm=g?g.name:'';
  sheet(`<h3>👥 إدارة ${esc(nm)}</h3><div class="sec">الأعضاء (${L.length})</div>${L.map(u=>`<div class="lb"><div class="nm">${esc(u.nick)} <span class="sub" style="margin:0;font-size:12px" dir="ltr">@${esc(u.username||'')}</span></div>${u.role==='owner'?'<span class="sub" style="margin:0;font-size:12px">صاحب الموقع</span>':`<button class="sm red" data-grm="${u.id}">إزالة</button>`}</div>`).join('')||'<p class="sub" style="margin:0;font-size:13px">مفيش أعضاء غيرك.</p>'}
  <div class="sec">ضيف عضو باسم المستخدم</div><input class="in" id="gu" dir="ltr" autocapitalize="none" autocomplete="off" placeholder="username"><button class="sm w" id="gadd">إضافة للمجموعة</button><p class="err" id="gme" style="min-height:0;margin:6px 0 0"></p>${closeX}`);
- $('gadd').onclick=async()=>{$('gadd').disabled=true;$('gme').textContent='';try{await api('/groups/'+id+'/members',{method:'POST',body:{username:$('gu').value}});groupAdmin(id)}catch(x){$('gme').textContent=ERR[x.code]||'حصل خطأ، جرّب تاني';$('gadd').disabled=false}};
+ $('gadd').onclick=async()=>{$('gme').textContent='';try{await saved($('gadd'),()=>api('/groups/'+id+'/members',{method:'POST',body:{username:$('gu').value}}));groupAdmin(id)}catch(x){$('gme').textContent=ERR[x.code]||'حصل خطأ، جرّب تاني'}};
  $('gs').querySelectorAll('[data-grm]').forEach(b=>b.onclick=async()=>{if(!confirm('تشيل العضو ده من المجموعة؟'))return;try{await api('/groups/'+id+'/members/remove',{method:'POST',body:{user_id:Number(b.dataset.grm)}});groupAdmin(id)}catch(x){$('gme').textContent=ERR[x.code]||'حصل خطأ، جرّب تاني'}})}
 $('gadm').onclick=()=>{if(cur&&cur.group){closeSide();groupAdmin(cur.id)}};
 $('leave').onclick=async()=>{if(!cur||!cur.group||!confirm('تخرج من المجموعة؟ صاحب الموقع بس هو اللي يقدر يرجّعك.'))return;const id=cur.id;await api('/groups/'+id+'/leave',{method:'POST'}).catch(()=>{});rooms=rooms.filter(r=>r.id!==id);openRoom(rooms.find(x=>!x.dm&&!x.group).id)};
 // sheets
 let sheetFn=null;
+// every save button: tap -> ✓ for a second, or ✕ if it failed and nothing was applied
+async function saved(btn,fn){const old=btn.textContent;btn.disabled=true;
+ try{await fn();btn.textContent='✓';btn.classList.add('ok');setTimeout(()=>{btn.textContent=old;btn.classList.remove('ok');btn.disabled=false},1000)}
+ catch(e){btn.textContent='✕';btn.classList.add('bad');setTimeout(()=>{btn.textContent=old;btn.classList.remove('bad');btn.disabled=false},1000);throw e}
+ await new Promise(r=>setTimeout(r,900));}
 function sheet(html,fn){$('gs').innerHTML=html;sheetFn=fn||null;$('gm').classList.remove('hidden');$('gs').scrollTop=0}
 $('gm').onclick=e=>{if(e.target===$('gm')){$('gm').classList.add('hidden');sheetFn=null}};
 const closeX='<button class="link xclose" type="button" onclick="document.getElementById(\'gm\').classList.add(\'hidden\')">إغلاق</button>';
@@ -455,7 +462,7 @@ async function showMe(){closeSide();me=await api('/me');const bio=(await api('/p
  <button class="sm w" id="pmore" style="margin-top:8px">⚙ إعدادات تانية</button>${closeX}`);
  let col=me.color;$('gs').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{col=Number(b.dataset.c);$('gs').querySelectorAll('[data-c]').forEach(x=>x.style.border='0');b.style.border='3px solid var(--text)'});
  $('pmore').onclick=()=>settingsMore();
- $('psave').onclick=async()=>{const E=$('pse');const v=$('pbio').value.trim();try{await api('/me',{method:'POST',body:{nick:$('pn').value,color:col,status:v.slice(0,40),bio:v}});me=await api('/me');boot2();E.style.color='var(--ok)';E.textContent='اتحفظ'}catch{E.style.color='var(--danger)';E.textContent='الاسم قصير'}}}
+ $('psave').onclick=async()=>{const E=$('pse');const v=$('pbio').value.trim();E.textContent='';try{await saved($('psave'),()=>api('/me',{method:'POST',body:{nick:$('pn').value,color:col,status:v.slice(0,40),bio:v}}));me=await api('/me');boot2()}catch{E.style.color='var(--danger)';E.textContent='الاسم قصير'}}}
 // one job per screen: changing the password gets its own sheet
 function pwSheet(){sheet(`<h3>تغيير كلمة السر</h3>
  <div class="sec">كلمة السر الحالية</div><input class="in" id="pc" type="password" autocomplete="current-password">
@@ -463,21 +470,21 @@ function pwSheet(){sheet(`<h3>تغيير كلمة السر</h3>
  <button class="btn" id="ppw" style="margin-top:16px">حفظ</button><p class="err" id="pe" style="min-height:0;margin:6px 0 0"></p>
  <button class="sm w" id="pwb" style="margin-top:8px">⬅ رجوع</button>${closeX}`);
  $('pwb').onclick=()=>settingsMore();
- $('ppw').onclick=async()=>{const E=$('pe');try{await api('/password',{method:'POST',body:{current:$('pc').value,password:$('pnw').value}});E.style.color='var(--ok)';E.textContent='اتغيّرت كلمة السر';$('pc').value=$('pnw').value=''}catch(x){E.style.color='var(--danger)';E.textContent=x.code==='password'?ERR.password:'كلمة السر الحالية غلط'}}}
+ $('ppw').onclick=async()=>{const E=$('pe');E.textContent='';try{await saved($('ppw'),()=>api('/password',{method:'POST',body:{current:$('pc').value,password:$('pnw').value}}));$('pc').value=$('pnw').value=''}catch(x){E.style.color='var(--danger)';E.textContent=x.code==='password'?ERR.password:'كلمة السر الحالية غلط'}}}
 // everything that used to crowd the account sheet lives here: points, verification, password, privacy, theme, admin, sign out
 async function settingsMore(){me=await api('/me');const n=me.next;const pct=n?Math.min(100,Math.round(me.score/n.min*100)):100;
  sheet(`<h3>⚙ إعدادات تانية</h3>
  <div class="sec">نقطك ورتبتك</div><div class="sub" style="margin:0;font-size:13px">${me.tier_name} · ${me.score} نقطة${n?' · باقي '+(n.min-me.score)+' للرتبة '+n.name:' · وصلت لأعلى رتبة'}</div><div class="bar"><div style="width:${pct}%"></div></div>
  <div class="sec">كود التوثيق (اختياري)</div>${me.verified?'<div style="color:#1d9bf0;font-weight:700;margin-top:6px">✓ حسابك موثّق</div>':'<input class="in" id="pvc" dir="ltr" autocapitalize="none" autocomplete="off" placeholder="كود التوثيق"><button class="sm w" id="pvb">تفعيل</button><p class="err" id="pve" style="min-height:0;margin:6px 0 0"></p>'}
  <div class="sec">كلمة السر</div><button class="sm w" id="ppwrow">تغيير كلمة السر</button>
- <div class="sec">الخصوصية</div><button class="swrow" id="pho"><span class="lbl">آخر ظهور ظاهر</span><span class="sw ${me.hide_online?'':'on'}"><i></i></span></button>
+ <div class="sec">الخصوصية</div><button class="swrow" id="pho"><span class="lbl">آخر ظهور ظاهر</span><span class="tgl ${me.hide_online?'':'on'}"><i></i></span></button>
  <div class="swrow" style="flex-direction:column;align-items:stretch;gap:8px"><span class="lbl">من يمكنه إرسال الرسائل إليك</span><div style="display:flex;gap:8px"><button class="seg ${me.dm_policy!=='nobody'?'on':''}" data-dm2="all">الكل</button><button class="seg ${me.dm_policy==='nobody'?'on':''}" data-dm2="nobody">عدم المراسلة</button></div></div>
  <div class="sec">المظهر</div><button class="sm w" id="pth">${document.documentElement.dataset.theme==='light'?'☀️ الوضع الحالي: فاتح':'🌙 الوضع الحالي: غامق'}</button>
  ${me.role==='owner'?'<div class="sec">الإدارة</div><button class="sm w" id="prep">🚩 البلاغات</button><button class="sm w" id="padm">🛠 لوحة الإدارة</button>':''}
  <button class="btn" id="plo" style="margin-top:20px;background:var(--panel2);color:var(--danger)">تسجيل الخروج</button>
  <button class="sm w" id="pback">⬅ رجوع لحسابي</button>${closeX}`);
  $('pback').onclick=()=>showMe();
- if($('pvb'))$('pvb').onclick=async()=>{try{await api('/verify',{method:'POST',body:{code:$('pvc').value}});me=await api('/me');boot2();settingsMore()}catch(x){$('pve').textContent=x.code==='slow'?ERR.slow:'كود التوثيق غلط'}};
+ if($('pvb'))$('pvb').onclick=async()=>{try{await saved($('pvb'),()=>api('/verify',{method:'POST',body:{code:$('pvc').value}}));me=await api('/me');boot2();settingsMore()}catch(x){$('pve').textContent=x.code==='slow'?ERR.slow:'كود التوثيق غلط'}};
  $('ppwrow').onclick=()=>pwSheet();
  $('pho').onclick=async()=>{try{const r=await api('/privacy',{method:'POST',body:{hide_online:!me.hide_online,dm_policy:me.dm_policy}});me.hide_online=r.hide_online;settingsMore()}catch{$('pe').textContent='ما اتحفظش'}};
  $('gs').querySelectorAll('[data-dm2]').forEach(b=>b.onclick=async()=>{try{const r=await api('/privacy',{method:'POST',body:{hide_online:me.hide_online,dm_policy:b.dataset.dm2}});me.dm_policy=r.dm_policy;settingsMore()}catch{$('pe').textContent='ما اتحفظش'}});
