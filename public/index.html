@@ -139,6 +139,13 @@ label{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px}
 .sheet h3{position:sticky;top:-18px;margin:0 0 8px;padding:6px 0 8px;background:var(--panel);z-index:2}
 .sheet .sm.w{display:block;width:100%;margin-top:8px;padding:11px 12px;font-size:14px;text-align:center}
 .sheet .sw{display:flex;gap:8px;margin-top:6px}
+.swrow{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;background:var(--panel2);border:0;border-radius:12px;padding:11px 12px;margin-top:8px;color:var(--text);font:inherit;text-align:start}
+.swrow .lbl{font-size:14px}
+.sw{width:46px;height:27px;border-radius:20px;background:var(--line);display:flex;align-items:center;padding:3px;flex:none}
+.sw.on{background:var(--accent);justify-content:flex-end}
+.sw i{width:21px;height:21px;border-radius:50%;background:#fff;display:block}
+.seg{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 6px;color:var(--text);font:inherit;font-size:13px;flex:1}
+.seg.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
 .sheet .xclose{position:sticky;bottom:-18px;display:block;width:100%;background:var(--panel);padding:10px 0 6px;margin-top:6px;z-index:2}
 .sheet h3{margin:0 0 8px}
 .scrim{display:none}
@@ -421,28 +428,37 @@ const closeX='<button class="link xclose" type="button" onclick="document.getEle
 const row=(u,extra='')=>`<div class="lb">${av(u,'av s')}<div class="nm">${esc(u.nick)} <span class="tb">${tb(u)}</span></div>${extra}</div>`;
 async function showLB(){closeSide();const f=async()=>{const L=await api('/leaderboard');sheet('<h3>🏆 المتصدرين</h3><p class="sub" style="font-size:13px;margin:0 0 8px">النقاط = رسالة بنقطة + 10 نقاط عن كل يوم بتدخل فيه. الرتب بالنشاط بس ومفيش حاجة بتتشترى.</p>'+L.map((u,i)=>`<div class="lb"><div class="rk">${['🥇','🥈','🥉'][i]||i+1}</div>${av(u,'av s')}<div class="nm">${esc(u.nick)} <span class="tb">${tb(u)}</span><div style="font-size:12px;color:var(--mute)">${u.tier_name}</div></div><div class="sc">${u.score}</div></div>`).join('')+closeX,f)};f().catch(()=>{})}
 async function showMembers(){closeSide();const f=async()=>{const L=await api('/users');sheet('<h3>👥 الأعضاء</h3>'+L.map(u=>row(u,u.id===me.id?'<span class="sub" style="margin:0">إنت</span>':`<button class="sm" data-dm="${u.id}">💬 رسالة</button>`)+'').join('')+closeX,f);$('gs').querySelectorAll('[data-dm]').forEach(b=>b.onclick=async()=>{const r=await api('/dm',{method:'POST',body:{user_id:Number(b.dataset.dm)}});if(!rooms.find(x=>x.id===r.id))rooms.push({...r,dm:true});$('gm').classList.add('hidden');openRoom(r.id)})};f().catch(()=>{})}
-async function showMe(){closeSide();me=await api('/me');const bio=(await api('/profile/'+me.id)).bio||'';const n=me.next;const pct=n?Math.min(100,Math.round(me.score/n.min*100)):100;
- sheet(`<h3>${esc(me.nick)} <span class="tb">${tb(me)}</span></h3><div class="sub" style="margin:0">@${esc(me.username)} · ${me.tier_name}${me.role==='owner'?' · صاحب الموقع':''}</div>
- <div class="bar"><div style="width:${pct}%"></div></div><div class="sub" style="font-size:13px;margin:0">${me.score} نقطة${n?' · باقي '+(n.min-me.score)+' للرتبة '+n.name:' · وصلت لأعلى رتبة'}</div>
- <div class="sec">الاسم</div><input class="in" id="pn" maxlength="24" value="${esc(me.nick)}">
- <div class="sec">الحالة (سطر قصير)</div><input class="in" id="pst" maxlength="40" value="${esc(me.status||'')}">
- <div class="sec">نبذة عني</div><textarea class="in" id="pbio" rows="2" maxlength="200">${esc(bio)}</textarea>
- <div class="sec">لون الصورة</div><div class="sw">${COLORS.map((c,i)=>`<button type="button" data-c="${i}" style="flex:1;height:34px;border-radius:10px;border:${me.color===i?'3px solid var(--text)':'0'};background:${c}"></button>`).join('')}</div>
- <button class="btn" id="psave" style="margin-top:14px">حفظ</button><p class="err" id="pse" style="min-height:0;margin:6px 0 0"></p>
+async function showMe(){closeSide();me=await api('/me');const bio=(await api('/profile/'+me.id)).bio||'';const line=(bio||me.status||'').slice(0,60);
+ sheet(`<h3>حسابي</h3>
+ <div style="display:flex;align-items:center;gap:10px;margin:2px 0 0"><div class="av" style="width:44px;height:44px;font-size:18px;background:${COLORS[me.color%8]}">${esc([...me.nick][0]||'؟')}</div><div><div style="font-weight:700;font-size:17px">${esc(me.nick)}</div><div class="sub" style="margin:0;font-size:13px" dir="ltr">@${esc(me.username)}</div></div></div>
+ <div class="sec" style="margin:12px 0 4px">الاسم</div><input class="in" id="pn" maxlength="24" value="${esc(me.nick)}">
+ <div class="sec" style="margin:12px 0 4px">نبذة قصيرة</div><input class="in" id="pbio" maxlength="60" value="${esc(line)}">
+ <div class="sec" style="margin:12px 0 4px">لون الصورة</div><div class="sw">${COLORS.slice(0,5).map((c,i)=>`<button type="button" data-c="${i}" style="flex:1;height:32px;border-radius:10px;border:${me.color===i?'3px solid var(--text)':'0'};background:${c}"></button>`).join('')}</div>
+ <button class="btn" id="psave" style="margin-top:12px">حفظ</button><p class="err" id="pse" style="min-height:0;margin:6px 0 0"></p>
+ <button class="sm w" id="pmore" style="margin-top:8px">⚙ إعدادات تانية</button>${closeX}`);
+ let col=me.color;$('gs').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{col=Number(b.dataset.c);$('gs').querySelectorAll('[data-c]').forEach(x=>x.style.border='0');b.style.border='3px solid var(--text)'});
+ $('pmore').onclick=()=>settingsMore();
+ $('psave').onclick=async()=>{const E=$('pse');const v=$('pbio').value.trim();try{await api('/me',{method:'POST',body:{nick:$('pn').value,color:col,status:v.slice(0,40),bio:v}});me=await api('/me');boot2();E.style.color='var(--ok)';E.textContent='اتحفظ'}catch{E.style.color='var(--danger)';E.textContent='الاسم قصير'}}}
+// everything that used to crowd the account sheet lives here: points, verification, password, privacy, theme, admin, sign out
+async function settingsMore(){me=await api('/me');const n=me.next;const pct=n?Math.min(100,Math.round(me.score/n.min*100)):100;
+ sheet(`<h3>⚙ إعدادات تانية</h3>
+ <div class="sec">نقطك ورتبتك</div><div class="sub" style="margin:0;font-size:13px">${me.tier_name} · ${me.score} نقطة${n?' · باقي '+(n.min-me.score)+' للرتبة '+n.name:' · وصلت لأعلى رتبة'}</div><div class="bar"><div style="width:${pct}%"></div></div>
  <div class="sec">كود التوثيق (اختياري)</div>${me.verified?'<div style="color:#1d9bf0;font-weight:700;margin-top:6px">✓ حسابك موثّق</div>':'<input class="in" id="pvc" dir="ltr" autocapitalize="none" autocomplete="off" placeholder="كود التوثيق"><button class="sm w" id="pvb">تفعيل</button><p class="err" id="pve" style="min-height:0;margin:6px 0 0"></p>'}
  <div class="sec">تغيير كلمة السر</div><input class="in" id="pc" type="password" placeholder="كلمة السر الحالية" autocomplete="current-password"><input class="in" id="pnw" type="password" placeholder="الجديدة (6 على الأقل)" style="margin-top:8px" autocomplete="new-password"><button class="sm w" id="ppw">غيّر كلمة السر</button><p class="err" id="pe" style="min-height:0;margin:6px 0 0"></p>
- <div class="sec">الخصوصية</div><button class="sm w" id="pho">${me.hide_online?'👁 آخر ظهور: مخفي':'👁 آخر ظهور: ظاهر'}</button><button class="sm w" id="pdm">${me.dm_policy==='nobody'?'💬 الرسائل: محدش':'💬 الرسائل: الكل'}</button>
+ <div class="sec">الخصوصية</div><button class="swrow" id="pho"><span class="lbl">آخر ظهور ظاهر</span><span class="sw ${me.hide_online?'':'on'}"><i></i></span></button>
+ <div class="swrow" style="flex-direction:column;align-items:stretch;gap:8px"><span class="lbl">من يمكنه إرسال الرسائل إليك</span><div style="display:flex;gap:8px"><button class="seg ${me.dm_policy!=='nobody'?'on':''}" data-dm2="all">الكل</button><button class="seg ${me.dm_policy==='nobody'?'on':''}" data-dm2="nobody">عدم المراسلة</button></div></div>
  <div class="sec">المظهر</div><button class="sm w" id="pth">${document.documentElement.dataset.theme==='light'?'☀️ الوضع الحالي: فاتح':'🌙 الوضع الحالي: غامق'}</button>
  ${me.role==='owner'?'<div class="sec">الإدارة</div><button class="sm w" id="prep">🚩 البلاغات</button><button class="sm w" id="padm">🛠 لوحة الإدارة</button>':''}
- <button class="btn" id="plo" style="margin-top:20px;background:var(--panel2);color:var(--danger)">تسجيل الخروج</button>${closeX}`);
- let col=me.color;$('gs').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{col=Number(b.dataset.c);$('gs').querySelectorAll('[data-c]').forEach(x=>x.style.border='0');b.style.border='3px solid var(--text)'});
- $('psave').onclick=async()=>{const E=$('pse');try{await api('/me',{method:'POST',body:{nick:$('pn').value,color:col,status:$('pst').value,bio:$('pbio').value}});me=await api('/me');boot2();E.style.color='var(--ok)';E.textContent='اتحفظ'}catch{E.style.color='var(--danger)';E.textContent='الاسم قصير'}};
- if($('pvb'))$('pvb').onclick=async()=>{try{await api('/verify',{method:'POST',body:{code:$('pvc').value}});me=await api('/me');boot2();showMe()}catch(x){$('pve').textContent=x.code==='slow'?ERR.slow:'كود التوثيق غلط'}};
+ <button class="btn" id="plo" style="margin-top:20px;background:var(--panel2);color:var(--danger)">تسجيل الخروج</button>
+ <button class="sm w" id="pback">⬅ رجوع لحسابي</button>${closeX}`);
+ $('pback').onclick=()=>showMe();
+ if($('pvb'))$('pvb').onclick=async()=>{try{await api('/verify',{method:'POST',body:{code:$('pvc').value}});me=await api('/me');boot2();settingsMore()}catch(x){$('pve').textContent=x.code==='slow'?ERR.slow:'كود التوثيق غلط'}};
  $('ppw').onclick=async()=>{try{await api('/password',{method:'POST',body:{current:$('pc').value,password:$('pnw').value}});$('pe').style.color='var(--ok)';$('pe').textContent='اتغيّرت كلمة السر';$('pc').value=$('pnw').value=''}catch(x){$('pe').style.color='var(--danger)';$('pe').textContent=x.code==='password'?ERR.password:'كلمة السر الحالية غلط'}};
- $('pho').onclick=async()=>{try{const r=await api('/privacy',{method:'POST',body:{hide_online:!me.hide_online,dm_policy:me.dm_policy}});me.hide_online=r.hide_online;showMe()}catch{$('pe').textContent='ما اتحفظش'}};
- $('pdm').onclick=async()=>{try{const r=await api('/privacy',{method:'POST',body:{hide_online:me.hide_online,dm_policy:me.dm_policy==='nobody'?'all':'nobody'}});me.dm_policy=r.dm_policy;showMe()}catch{$('pe').textContent='ما اتحفظش'}};
+ $('pho').onclick=async()=>{try{const r=await api('/privacy',{method:'POST',body:{hide_online:!me.hide_online,dm_policy:me.dm_policy}});me.hide_online=r.hide_online;settingsMore()}catch{$('pe').textContent='ما اتحفظش'}};
+ $('gs').querySelectorAll('[data-dm2]').forEach(b=>b.onclick=async()=>{try{const r=await api('/privacy',{method:'POST',body:{hide_online:me.hide_online,dm_policy:b.dataset.dm2}});me.dm_policy=r.dm_policy;settingsMore()}catch{$('pe').textContent='ما اتحفظش'}});
  $('pth').onclick=()=>{const l=document.documentElement.dataset.theme!=='light';document.documentElement.dataset.theme=l?'light':'';localStorage.lmTheme=l?'light':'dark';$('pth').textContent=l?'☀️ الوضع الحالي: فاتح':'🌙 الوضع الحالي: غامق'};
  $('plo').onclick=logout;if($('prep')){$('prep').onclick=showReports;$('padm').onclick=showHub}}
+
 function boot2(){$('menm').innerHTML=esc(me.nick)+' <span class="tb">'+tb(me)+'</span>';$('meav').style.background=COLORS[me.color%8];$('meav').textContent=[...me.nick][0]}
 async function showReports(){const f=async()=>{const L=await api('/reports');sheet('<h3>🚩 البلاغات</h3>'+(L.length?L.map(r=>`<div class="lb" style="display:block"><b>${esc(r.author)}</b> <span class="sub" style="font-size:12px;margin:0">بلّغ ${esc(r.reporter)}</span><div style="margin:4px 0">${esc(r.body.slice(0,200))}</div>${r.reason?`<div class="sub" style="font-size:13px;margin:0">السبب: ${esc(r.reason)}</div>`:''}<div style="display:flex;gap:6px;margin-top:6px"><button class="sm" data-del="${r.msg_id}" data-id="${r.id}">حذف الرسالة</button><button class="sm red" data-ban="${r.author_id}" data-id="${r.id}">حظر العضو</button><button class="sm" data-ok="${r.id}">تجاهل</button></div></div>`).join(''):'<p class="sub">مفيش بلاغات.</p>')+closeX,f);
   const done=id=>api('/reports/'+id+'/resolve',{method:'POST'}).then(f);
