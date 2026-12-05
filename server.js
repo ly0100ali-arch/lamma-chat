@@ -505,7 +505,7 @@ app.get('/api/store', auth, (req, res) => {
   });
   res.json({
     coins: coinsOf(u.id), unlimited: free, tier_name: TIERS[tierIdx(u)].name,
-    featured: { key: f.key, name: f.name, price: priceOf(f), full: f.price, kind: f.kind, owned: owned.has(f.key) },
+    featured: { key: f.key, name: f.name, price: priceOf(f), full: f.price, kind: f.kind, owned: owned.has(f.key), locked: !free && tierIdx(u) < f.tier - 1, tier_name: TIERS[f.tier - 1].name },
     cats
   });
 });
@@ -849,5 +849,14 @@ app.get('/manifest.json', (q, r) => r.json({ name: 'WAVIO', short_name: 'WAVIO',
 app.use((req, res, next) => { if (req.path === '/' || req.path === '/index.html') res.set('Cache-Control', 'no-store, must-revalidate'); next(); });
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '5m' }));
 app.use((req, res) => res.status(404).sendFile(path.join(__dirname, 'public', 'index.html')));
+// one place for a thrown error: log a single line instead of a stack dump, and answer API calls with json
+app.use((err, req, res, next) => {
+  console.error('[err]', req.method, req.originalUrl, (err && (err.code || err.message)) || err);
+  if (res.headersSent) return next(err);
+  if (req.path.startsWith('/api/')) return res.status(500).json({ error: 'server' });
+  res.status(500).type('text').send('حصلت مشكلة، جرب تاني.');
+});
+// a stray rejected promise must not take the whole site down
+process.on('unhandledRejection', e => console.error('[reject]', (e && (e.code || e.message)) || e));
 const PORT = process.env.PORT || 3040;
 app.listen(PORT, () => console.log('WAVIO listening on ' + PORT));
