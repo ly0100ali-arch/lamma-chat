@@ -112,7 +112,9 @@ const progressOf = uid => {
     groups: db.prepare("SELECT COUNT(*) n FROM lm_members m JOIN lm_rooms r ON r.id=m.room_id WHERE m.user_id=? AND r.kind='group'").get(uid).n,
   };
 };
-const ownedSet = uid => new Set(db.prepare('SELECT key FROM lm_rewards WHERE user_id=?').all(uid).map(r => r.key));
+// aliased on purpose: the Turso/libsql driver hands back a bare `key` column as KEY, which made every
+// owned item read as not owned on the live site (buy looked dead, equip answered "owned").
+const ownedSet = uid => new Set(db.prepare('SELECT key AS k FROM lm_rewards WHERE user_id=?').all(uid).map(r => r.k));
 // coins from messages: one per message, but never faster than one every 20s and never more than 200 a day.
 const coinStamp = new Map();
 function coinForMessage(uid, kind) {
@@ -197,7 +199,7 @@ app.get('/api/me', auth, (req, res) => {
   }
   const owned = ownedSet(u.id), cos = parseCos(u.cos), extra = [];
   for (const k of owned) { const it = BOXITEMS.find(x => x.key === k) || SHOP.find(x => x.key === k); if (it && it.kind === 'stickers' && STICKERS[it.value]) extra.push(...STICKERS[it.value]); }
-  res.json({ ...pub(u), username: u.username, hide_online: !!u.hide_online, dm_policy: u.dm_policy, coins: coinsOf(u.id), cos, up, stickers: [...new Set(extra)], role_name: ROLE_NAME[roleOf(u)], perms: Object.fromEntries(Object.keys(CAN).map(k => [k, can(u, k)])) });
+  res.json({ ...pub(u), username: u.username, hide_online: !!u.hide_online, dm_policy: u.dm_policy, coins: coinsOf(u.id), unlimited: can(u, 'shop.free'), cos, up, stickers: [...new Set(extra)], role_name: ROLE_NAME[roleOf(u)], perms: Object.fromEntries(Object.keys(CAN).map(k => [k, can(u, k)])) });
 });
 app.get('/api/profile/:id', auth, (req, res) => {
   const u = db.prepare(`SELECT ${U_COLS},bio,created_at FROM lm_users WHERE id=? AND banned=0`).get(Number(req.params.id)); if (!u) return res.status(404).json({ error: 'nf' });
@@ -486,11 +488,11 @@ app.get('/api/store', auth, (req, res) => {
   const cats = STORE_CATS.map(c => {
     let items;
     if (c.key === 'gift') items = GIFT_PACKS.map(g => ({ key: g.key, name: 'هدية ' + g.amount + ' عملة', price: g.amount, kind: 'gift', gift: g.amount, owned: false, equipped: false, locked: false }));
-    else items = SHOP.filter(x => x.kind === c.key).map(x => ({ key: x.key, name: x.name, price: priceOf(x), full: priceOf(x), kind: x.kind, value: x.value, owned: owned.has(x.key), equipped: cos[x.kind] === x.value, locked: tierIdx(u) < x.tier - 1, tier_name: TIERS[x.tier - 1].name }));
+    else items = SHOP.filter(x => x.kind === c.key).map(x => ({ key: x.key, name: x.name, price: priceOf(x), full: priceOf(x), kind: x.kind, value: x.value, owned: owned.has(x.key), equipped: cos[x.kind] === x.value, locked: !free && tierIdx(u) < x.tier - 1, tier_name: TIERS[x.tier - 1].name }));
     return { key: c.key, name: c.name, items };
   });
   res.json({
-    coins: coinsOf(u.id), tier_name: TIERS[tierIdx(u)].name,
+    coins: coinsOf(u.id), unlimited: free, tier_name: TIERS[tierIdx(u)].name,
     featured: { key: f.key, name: f.name, price: priceOf(f), full: f.price, kind: f.kind, owned: owned.has(f.key) },
     cats
   });
@@ -520,7 +522,7 @@ app.post('/api/shop/buy', auth, async (req, res) => {
   } else {
     db.prepare('INSERT INTO lm_rewards (user_id,key) VALUES (?,?)').run(u.id, it.key);
   }
-  if (free) { coinAdd(u.id, 0, 'شراء إداري مجاني: ' + it.name); audit(req.user.id, 'شراء إداري', it.name + ' (بدون خصم)'); }
+  if (free) { coinAdd(u.id, 0, 'رصيد إداري: ' + it.name); audit(req.user.id, 'شراء إداري', it.name + ' (رصيد إداري)'); }
   else if (price > 0) coinAdd(u.id, -price, 'شراء ' + it.name);
   await db.syncNow();
   res.json({ ok: true, coins: coinsOf(u.id), boost, free });
@@ -583,7 +585,7 @@ function achMetrics(uid) {
   return { msgs7: week, amb, posts, reacts, replies, chal, group, age, days, legendTier: tierIdx(u) === 6 ? 1 : 0 };
 }
 function achState(uid) {
-  const m = achMetrics(uid), owned = new Set(db.prepare('SELECT key FROM lm_badges WHERE user_id=?').all(uid).map(r => r.key));
+  const m = achMetrics(uid), owned = new Set(db.prepare('SELECT key AS k FROM lm_badges WHERE user_id=?').all(uid).map(r => r.k));
   const others = [...owned].filter(k => k !== 'legend').length;
   const rows = ACH.map(a => {
     let p = m[a.kind] !== undefined ? m[a.kind] : 0;
