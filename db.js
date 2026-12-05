@@ -61,5 +61,14 @@ CREATE TABLE IF NOT EXISTS lm_coins (id INTEGER PRIMARY KEY AUTOINCREMENT, user_
 CREATE INDEX IF NOT EXISTS lm_coins_u ON lm_coins(user_id, id);
 CREATE TABLE IF NOT EXISTS lm_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, msg_id INTEGER NOT NULL, reporter INTEGER NOT NULL, reason TEXT, body TEXT, author INTEGER, status TEXT NOT NULL DEFAULT 'open', created_at TEXT NOT NULL DEFAULT (datetime('now')));
 `);
+// speed: counts and lookups by user and by post, which every profile, leaderboard and feed read does.
+// kept here so every table above already exists.
+db.exec(`
+CREATE INDEX IF NOT EXISTS lm_msgs_user ON lm_msgs(user_id, id);
+CREATE INDEX IF NOT EXISTS lm_members_user ON lm_members(user_id, room_id);
+CREATE INDEX IF NOT EXISTS lm_posts_user ON lm_posts(user_id, id);
+CREATE INDEX IF NOT EXISTS lm_post_comments_p ON lm_post_comments(post_id, id);
+CREATE INDEX IF NOT EXISTS lm_reports_status ON lm_reports(status, id);
+`);
 if (!db.prepare("SELECT 1 x FROM lm_rooms WHERE kind='room'").get()) db.prepare("INSERT INTO lm_rooms (name) VALUES ('العامة')").run();
 module.exports = db;
