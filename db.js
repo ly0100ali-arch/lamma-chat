@@ -75,6 +75,9 @@ if (!db.prepare("SELECT 1 x FROM lm_rooms WHERE kind='room'").get()) db.prepare(
 // Turso keeps a local replica: after a write, pull it back before answering, or the next read
 // (owned items, coin balance) can still show the old state. No-op on a plain local sqlite file.
 db.syncNow = async () => { if (!URL_) return; try { await db.sync(); } catch (e) {} };
+// this libsql build has no periodic pull of its own, so the replica is refreshed on a timer here;
+// without it the live site keeps reading the state it had when the process started.
+if (URL_) setInterval(() => { db.syncNow(); }, 5000).unref();
 module.exports = db;
 // boosts: added last, after lm_posts exists, so a fresh database gets the column too
 for (const q of [
