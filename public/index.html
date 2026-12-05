@@ -57,6 +57,7 @@ button{cursor:pointer}
 .rx{background:rgba(255,255,255,.1);border:1px solid transparent;border-radius:99px;padding:1px 8px;font-size:14px;line-height:1.5}
 .rx.mine{border-color:var(--accent);background:rgba(245,165,36,.18)}
 .rx b{font-size:12px;margin-inline-start:3px;font-weight:600}
+#list .bub{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #rbar{position:fixed;z-index:30;display:flex;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:4px 6px;box-shadow:0 8px 28px rgba(0,0,0,.45)}
 #rbar button{background:none;border:0;font-size:26px;padding:2px 5px;border-radius:50%;transition:transform .12s}
 #rbar button:hover,#rbar button:active{transform:scale(1.3)}
@@ -318,6 +319,22 @@ lst.addEventListener('contextmenu',e=>{if(e.target.closest('.bub'))e.preventDefa
 lst.addEventListener('touchstart',e=>{const b=e.target.closest('.bub');if(!b||e.target.closest('.rx,.acts,a'))return;clearTimeout(rxTimer);rxTimer=setTimeout(()=>{rxTimer=null;showBar(b);b.dataset.lp=1;navigator.vibrate&&navigator.vibrate(15)},450)},{passive:true});
 ['touchend','touchmove','touchcancel'].forEach(t=>lst.addEventListener(t,()=>{clearTimeout(rxTimer)},{passive:true}));
 lst.addEventListener('click',e=>{const b=e.target.closest('.bub');if(b&&b.dataset.lp){delete b.dataset.lp;e.stopPropagation();e.preventDefault()}},true);
+// double tap / double click on a message opens the emoji bar (same bar as long-press and hover)
+let lastTap={id:0,t:0},tapFrom=null;
+const bubbleOf=e=>{const b=e.target.closest('.bub');if(!b||e.target.closest('.rx,.acts,a,button,[data-u]'))return null;return b};
+const clearSel=()=>{const s=window.getSelection&&window.getSelection();if(s&&String(s).trim())s.removeAllRanges()};
+lst.addEventListener('pointerdown',e=>{tapFrom=[e.clientX,e.clientY]},{passive:true});
+lst.addEventListener('pointerup',e=>{
+ const b=bubbleOf(e);if(!b)return;
+ if(b.dataset.lp){delete b.dataset.lp;return}
+ if(tapFrom&&(Math.abs(e.clientX-tapFrom[0])>8||Math.abs(e.clientY-tapFrom[1])>8)){lastTap={id:0,t:0};return}
+ const id=Number(b.dataset.id),now=Date.now();
+ if(lastTap.id===id&&now-lastTap.t<330){lastTap={id:0,t:0};clearSel();showBar(b)}
+ else lastTap={id,t:now}});
+lst.addEventListener('dblclick',e=>{
+ const b=bubbleOf(e);if(!b)return;
+ e.preventDefault();clearSel();showBar(b)});
+lst.addEventListener('scroll',()=>{lastTap={id:0,t:0}},{passive:true});
 if(matchMedia('(hover:hover)').matches){lst.addEventListener('mouseover',e=>{const b=e.target.closest('.bub');if(!b||e.target.closest('.acts'))return;clearTimeout(rxHide);if(rxFor!==Number(b.dataset.id))showBar(b)});lst.addEventListener('mouseout',e=>{if(e.target.closest('.bub'))rxHide=setTimeout(hideBar,350)})}
 lst.addEventListener('scroll',hideBar,{passive:true});
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#rbar')&&!e.target.closest('.bub'))hideBar()});
