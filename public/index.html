@@ -320,6 +320,36 @@ async function rewardsSheet(){const R=await api('/rewards');me=await api('/me');
  $('gs').querySelectorAll('[data-op]').forEach(b=>b.onclick=async()=>{try{const r=await api('/rewards/open',{method:'POST',body:{key:b.dataset.op}});me=await api('/me');alert('جالك '+r.item.name);rewardsSheet()}catch(x){alert('ما اتفتحش')}});
  $('gs').querySelectorAll('[data-buy]').forEach(b=>b.onclick=async()=>{try{await saved(b,()=>api('/shop/buy',{method:'POST',body:{key:b.dataset.buy}}));me=await api('/me');rewardsSheet()}catch(x){alert(x.code==='coins'?'رصيدك مش كفاية':'ما اشتريتش')}});
  $('gs').querySelectorAll('[data-eq]').forEach(b=>b.onclick=async()=>{try{await api('/cosmetics',{method:'POST',body:{key:b.dataset.eq}});me=await api('/me');applyCos(me);boot2();if(cur)openRoom(cur.id);rewardsSheet()}catch(x){alert(x.code==='owned'?'لازم تشتريه الأول':'ما اتظبطش')}})}
+// المتجر: one sheet, category tabs, an item of the day, and what you already own. coins only.
+async function storeSheet(tab='frame'){
+ const S=await api('/store'); me=await api('/me'); const cats=S.cats;
+ const cur=cats.find(c=>c.key===tab)||cats[0];
+ const staff=myCan('shop.free');
+ const priceTag=it=>it.owned?'<span style="color:var(--ok);font-size:12px">مملوك</span>':(staff&&it.kind!=='gift'?'<b style="color:var(--accent);font-size:12px">مجاني (إدارة)</b>':`<b>${it.price}</b>`);
+ const act=it=>{
+  if(it.kind==='gift') return `<button class="sm" data-sg="${it.gift}">ابعت</button>`;
+  if(it.kind==='boost') return `<button class="sm" data-sbu="${it.key}">${it.price}</button>`;
+  if(it.owned) return it.equipped?'<span style="color:var(--ok);font-size:12px">مستخدم</span>':`<button class="sm" data-sus="${it.key}">استخدم</button>`;
+  if(it.locked) return `<span class="sub" style="font-size:11.5px;margin:0">من رتبة ${esc(it.tier_name)}</span>`;
+  return `<button class="sm" data-sbuy="${it.key}">${myCan('shop.free')?'مجاني':it.price}</button>`;
+ };
+ const owned=cur.items.filter(i=>i.owned);
+ sheet(`<h3>المتجر</h3>
+ <div class="lb" style="background:var(--panel2);border-radius:12px;padding:10px;border:0"><div class="nm" style="display:flex;align-items:center;gap:8px">${MIS2('crown','#e3b341',18)}<div>مميز النهاردة<div class="sub" style="font-size:11.5px;margin:0">${esc(S.featured.name)} · خصم 20%</div></div></div><div class="rws">${S.featured.owned?'<span style="color:var(--ok);font-size:12px">مملوك</span>':`<button class="sm" data-sbuy="${S.featured.key}">${myCan('shop.free')?'مجاني':S.featured.price} <span style="text-decoration:line-through;opacity:.55;font-size:11px">${S.featured.full}</span></button>`}</div></div>
+ <div style="display:flex;gap:6px;overflow-x:auto;margin:10px 0 6px;padding-bottom:2px">${cats.map(c=>`<button class="seg ${c.key===cur.key?'on':''}" data-st="${c.key}" style="white-space:nowrap;flex:none">${c.name}</button>`).join('')}</div>
+ <div class="lb" style="border:0;padding:2px 2px 6px"><div class="nm">رصيدك</div><b>${S.coins} عملة</b></div>
+ ${cur.items.length?cur.items.map(it=>`<div class="rw"><span style="display:flex;align-items:center;gap:8px"><span style="color:var(--accent)">${SIC(it.kind,18)}</span><span>${esc(it.name)}${it.kind==='boost'?'<div class="sub" style="font-size:11px;margin:0">24 ساعة</div>':''}</span></span><span class="rws">${priceTag(it)}${act(it)}</span></div>`).join(''):'<p class="sub" style="margin:0">مفيش حاجات هنا لسه.</p>'}
+ ${owned.length?`<div class="sec">معاك</div>`+owned.map(it=>`<div class="rw"><span>${esc(it.name)}</span><span class="rws">${it.equipped?'<span style="color:var(--ok);font-size:12px">مستخدم</span>':`<button class="sm" data-sus="${it.key}">استخدم</button>`}</span></div>`).join(''):''}
+ <p class="sub" style="font-size:11.5px;margin:10px 0 0">كل حاجة هنا بالعملات بس. مفيش فلوس حقيقية ومفيش دفع.</p>${closeX}`);
+ $('gs').querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>storeSheet(b.dataset.st));
+ $('gs').querySelectorAll('[data-sbuy]').forEach(b=>b.onclick=async()=>{try{await saved(b,()=>api('/shop/buy',{method:'POST',body:{key:b.dataset.sbuy}}));me=await api('/me');boot2();storeSheet(cur.key)}catch(x){alert(x.code==='coins'?'رصيدك مش كفاية':x.code==='nopost'?'انشر منشور الأول وبعدين عزّزه':x.code==='nogroup'?'اعمل مجموعة الأول وبعدين عزّزها':x.code==='tier'?'الحاجة دي في رتبة أعلى':'ما اشتريتش')}});
+ $('gs').querySelectorAll('[data-sus]').forEach(b=>b.onclick=async()=>{try{await api('/cosmetics',{method:'POST',body:{key:b.dataset.sus}});me=await api('/me');applyCos(me);boot2();if(cur)openRoom(cur.id);storeSheet(cur.key)}catch{alert('ما اتظبطش')}});
+ $('gs').querySelectorAll('[data-sbu]').forEach(b=>b.onclick=async()=>{try{await saved(b,()=>api('/shop/buy',{method:'POST',body:{key:b.dataset.sbu}}));me=await api('/me');storeSheet(cur.key)}catch(x){alert(x.code==='coins'?'رصيدك مش كفاية':x.code==='nopost'?'انشر منشور الأول وبعدين عزّزه':x.code==='nogroup'?'اعمل مجموعة الأول وبعدين عزّزها':'ما اشتريتش')}});
+ $('gs').querySelectorAll('[data-sg]').forEach(b=>b.onclick=()=>giftPick(Number(b.dataset.sg)));
+}
+async function giftPick(amount){const L=await api('/users');
+ sheet(`<h3>هدية ${amount} عملة</h3><p class="sub" style="font-size:12.5px;margin:0 0 8px">اختار مين تبعتهاله. الهدايا بالعملات بس.</p>`+L.filter(u=>u.id!==me.id).map(u=>`<div class="lb">${av(u,'av s')}<div class="nm">${esc(u.nick)} <span class="tb">${tb(u)}</span></div><button class="sm" data-gp="${u.id}">ابعت</button></div>`).join('')+closeX);
+ $('gs').querySelectorAll('[data-gp]').forEach(b=>b.onclick=async()=>{try{const r=await api('/coins/gift',{method:'POST',body:{user_id:Number(b.dataset.gp),amount}});me=await api('/me');alert('اتبعتت. رصيدك بقى '+r.coins);storeSheet('gift')}catch(x){alert(x.code==='coins'?'رصيدك مش كفاية':'ما اتبعتتش')}});}
 async function coinsSheet(){const C=await api('/coins');
  sheet(`<h3>🧾 سجل العملات</h3><div class="lb"><div class="nm">الرصيد</div><b>${C.balance} عملة</b></div>
  ${C.rows.length?C.rows.map(r=>`<div class="rw"><span>${esc(r.reason)}<div class="sub" style="font-size:11px;margin:0">${tm(r.created_at)}</div></span><b style="color:${r.delta>0?'var(--ok)':'var(--danger)'}">${r.delta>0?'+':''}${r.delta}</b></div>`).join(''):'<p class="sub">مفيش حركات لسه.</p>'}
@@ -346,6 +376,8 @@ const ACHI={week:'<path d="M12 20s-6.5-4.2-6.5-9A3.6 3.6 0 0 1 12 8.6 3.6 3.6 0 
  legend:'<path d="M4 7.5l3.5 2.5L12 5l4.5 5L20 7.5l-1.2 7H5.2L4 7.5Z"/><path d="M5.5 18h13"/>'};
 const ACHC={week:'#ff8fab',amb:'#6f9dff',maker:'#3ddc97',tech:'#7ee0d3',helper:'#3b8ef0',champ:'#ffd166',comm:'#b69cff',old:'#a9b4c2',giver:'#ff9f68',legend:'#ff7a59'};
 const MISC={medal:'<circle cx="12" cy="15" r="4.6"/><path d="M8.6 10.6 6 3.6h4l2 5M15.4 10.6 18 3.6h-4l-2 5"/>',gift:'<path d="M4.5 9.5h15v3h-15zM6 12.5v7h12v-7M12 9.5v10"/><path d="M9 9.5a2.2 2.2 0 1 1 0-4.4c1.6 0 3 4.4 3 4.4M15 9.5a2.2 2.2 0 1 0 0-4.4c-1.6 0-3 4.4-3 4.4"/>'};
+const STORE_IC={frame:'<rect x="4" y="4" width="16" height="16" rx="4"/><rect x="8" y="8" width="8" height="8" rx="2"/>',name:'<path d="M6 19l6-14 6 14M8.6 14h6.8"/>',stickers:'<circle cx="12" cy="12" r="7.5"/><path d="M9 14.5c1.8 1.6 4.2 1.6 6 0M9.6 9.9h.01M14.4 9.9h.01"/>',gift:'<path d="M4.5 9.5h15v3h-15zM6 12.5v7h12v-7M12 9.5v10"/>',boost:'<path d="M13 3.5 6.5 13.5h4l-1 7 7-10.5h-4l.5-6.5Z"/>',theme:'<circle cx="12" cy="12" r="7.5"/><path d="M12 4.5v15M4.5 12h15"/>'};
+const SIC=(k,s=18)=>{const d=STORE_IC[k];return d?`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`:''};
 const MISC2={crown:'<path d="M4 7.5l3.5 2.5L12 5l4.5 5L20 7.5l-1.2 7H5.2L4 7.5Z"/><path d="M5.5 18h13"/>',medal:'<circle cx="12" cy="15.2" r="3.9"/><path d="M9 3.6l3 5.2 3-5.2"/>'};
 const MIS2=(k,c,s=17)=>{const d=MISC2[k];return d?`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px">${d}</svg>`:''};
 const MIS=(k,s=14)=>{const d=MISC[k];return d?`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px">${d}</svg>`:''};
@@ -475,6 +507,7 @@ function connect(){if(es)es.close();es=new EventSource('/api/stream');
   else if(d.t==='room'){if(!rooms.find(r=>r.id===d.room.id)){rooms.push(d.room);drawRooms()}}
   else if(d.t==='react'){const m=msgs.find(x=>x.id===d.msg_id);if(m&&cur&&d.room_id===cur.id){m.reacts=d.reacts;const l=$('list');const near=l.scrollHeight-l.scrollTop-l.clientHeight<160;render(near)}}
   else if(d.t==='ann'){ann=d.ann;drawAnn()}
+  else if(d.t==='notify'){api('/me').then(u=>{me=u;boot2()}).catch(()=>{});sheet(`<h3>من الإدارة</h3><p class="sub" style="margin:0 0 8px;font-size:13.5px">${esc(d.text)}</p><button class="sm w" id="nbk">تمام</button>`);$('nbk').onclick=()=>$('gm').classList.add('hidden')}
   else if(d.t==='pin'){const r=rooms.find(x=>x.id===d.room_id);if(r){r.pin=d.pin;if(cur&&cur.id===r.id)drawPin()}}
   else if(d.t==='rooms'){const c=cur&&cur.id;loadRooms().then(()=>{if(!rooms.find(r=>r.id===c))openRoom(rooms[0].id);else{cur=rooms.find(r=>r.id===c);drawRooms();drawPin();$('rname').textContent=ico(cur)+cur.name}})}
   else if(d.t==='users'){if(!$('gm').classList.contains('hidden')&&sheetFn)sheetFn()}
@@ -633,10 +666,11 @@ async function showMe(){closeSide();me=await api('/me');const bio=(await api('/p
  <button class="btn" id="psave" style="margin-top:12px">حفظ</button><p class="err" id="pse" style="min-height:0;margin:6px 0 0"></p>
  <button class="sm w" id="pach" style="margin-top:8px">${MIS('medal')} الأوسمة</button>
  <button class="sm w" id="pfr" style="margin-top:8px">${MIS('gift')} مكافآتي</button>
+ <button class="sm w" id="pst" style="margin-top:8px">${SIC('frame',15)} المتجر</button>
  <button class="sm w" id="prk" style="margin-top:8px">🏅 الرتب والمستويات</button>
  <button class="sm w" id="pmore" style="margin-top:8px">⚙ إعدادات تانية</button>${closeX}`);
  let col=me.color;$('gs').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{col=Number(b.dataset.c);$('gs').querySelectorAll('[data-c]').forEach(x=>x.style.border='0');b.style.border='3px solid var(--text)'});
- $('prk').onclick=()=>ranksSheet();$('pfr').onclick=()=>rewardsSheet();$('pach').onclick=()=>achSheet();$('pmore').onclick=()=>settingsMore();
+ $('prk').onclick=()=>ranksSheet();$('pfr').onclick=()=>rewardsSheet();$('pst').onclick=()=>storeSheet();$('pach').onclick=()=>achSheet();$('pmore').onclick=()=>settingsMore();
  // one tap on the avatar: pick a photo, crop it square on the phone, save it on the account
  $('avf').onchange=()=>{const f=$('avf').files[0];$('avf').value='';if(!f)return;const im=new Image();
   im.onload=()=>{const S=200,k=Math.min(1,S/Math.min(im.width,im.height));const w=Math.round(im.width*k),h=Math.round(im.height*k);
@@ -697,12 +731,22 @@ async function showRooms(){const f=async()=>{await loadRooms();const L=rooms.fil
  $('rb').onclick=showHub;$('gs').querySelectorAll('[data-rn]').forEach(b=>b.onclick=()=>{const n=prompt('الاسم الجديد');if(n)api('/admin/rooms/'+b.dataset.rn,{method:'POST',body:{name:n}}).then(f).catch(()=>alert('الاسم قصير'))});
  $('gs').querySelectorAll('[data-rd]').forEach(b=>b.onclick=()=>{if(confirm('تحذف الغرفة وكل رسايلها؟'))api('/admin/rooms/'+b.dataset.rd,{method:'DELETE'}).then(f).catch(()=>alert('ما اتحذفتش'))})};f().catch(()=>{})}
 async function showLog(){const L=await api('/admin/audit');sheet('<h3>📜 سجل الإدارة</h3>'+(L.length?L.map(a=>`<div class="lb" style="display:block"><b>${esc(a.action)}</b> <span class="sub" style="font-size:12px;margin:0">${esc(a.nick||'')} · ${tm(a.created_at)} ${dayOf(a.created_at)}</span><div style="font-size:13px;color:var(--mute)">${esc(a.detail||'')}</div></div>`).join(''):'<p class="sub">فاضي.</p>')+'<button class="sm" id="lb2">⬅ رجوع</button>'+closeX);$('lb2').onclick=showHub}
-async function showAdmin(){const f=async()=>{const L=await api('/admin/users');sheet('<h3>🛠 إدارة الأعضاء</h3><p class="sub" style="font-size:12.5px;margin:0 0 6px">الصلاحية بتتحدد من هنا بس. النقاط والرتب والأوسمة مش بتدي أي صلاحية.</p>'+L.map(u=>`<div class="lb" style="display:block"><b>${esc(u.nick)}</b> <span class="tb">${tb(u)}</span> <span class="sub" style="font-size:12px;margin:0">@${esc(u.username)} · ${esc(u.role_name||ROLEN[u.role]||u.role)} · ${u.score} نقطة${u.banned?' · محظور':''}</span>${myCan('roles.grant')&&u.id!==me.id?`<select class="in" data-rl="${u.id}" style="margin-top:6px;padding:6px 8px"><option value="member"${u.role==='member'?' selected':''}>عضو</option><option value="moderator"${u.role==='moderator'?' selected':''}>مشرف</option><option value="admin"${u.role==='admin'?' selected':''}>أدمن</option><option value="owner"${u.role==='owner'?' selected':''}>صاحب الموقع</option></select>`:''}<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">${myCan('users.bonus')?`<input class="in" style="width:90px;padding:6px 8px" type="number" value="${u.bonus}" data-b="${u.id}"><button class="sm" data-sb="${u.id}">حفظ النقاط</button>`:''}${u.id===me.id?'':`<button class="sm red" data-bn="${u.id}" data-v="${u.banned?0:1}">${u.banned?'فك الحظر':'حظر'}</button><button class="sm" data-mu="${u.id}">كتم</button>${myCan('users.verify')?`<button class="sm" data-vf="${u.id}" data-v="${u.verified?0:1}">${u.verified?'سحب التوثيق':'✓ وثّقه'}</button>`:''}${myCan('users.purge')?`<button class="sm red" data-pg="${u.id}">امسح رسايله</button>`:''}`}</div></div>`).join('')+closeX,f);
+// what staff can hand to a member: coins. always confirmed, always audited on the server.
+async function grantSheet(uid){const u=(await api('/profile/'+uid));
+ sheet(`<h3>منح عملات لـ ${esc(u.nick)}</h3><p class="sub" style="font-size:12.5px;margin:0 0 8px">العملات بتروح لحسابه على طول، وبتتسجل في سجل الإدارة.</p>
+ <input class="in" id="grc" type="number" min="1" max="100000" placeholder="عدد العملات" style="padding:10px">
+ <button class="sm w" id="grcb" style="margin-top:8px">منح</button>
+ <button class="sm w" id="grb" style="margin-top:8px">⬅ رجوع</button>${closeX}`);
+ $('grb').onclick=showAdmin;
+ $('grcb').onclick=async()=>{const n=Number($('grc').value);if(!n||n<1)return alert('اكتب عدد العملات');if(!confirm('منح '+n+' عملة لـ '+u.nick+'؟'))return;
+  try{const r=await api('/admin/grant',{method:'POST',body:{user_id:uid,coins:n}});alert('اتمنحت: '+r.granted);showAdmin()}catch{alert('ما اتمنحتش')}};}
+async function showAdmin(){const f=async()=>{const L=await api('/admin/users');sheet('<h3>🛠 إدارة الأعضاء</h3><p class="sub" style="font-size:12.5px;margin:0 0 6px">الصلاحية بتتحدد من هنا بس. النقاط والرتب والأوسمة مش بتدي أي صلاحية.</p>'+L.map(u=>`<div class="lb" style="display:block"><b>${esc(u.nick)}</b> <span class="tb">${tb(u)}</span> <span class="sub" style="font-size:12px;margin:0">@${esc(u.username)} · ${esc(u.role_name||ROLEN[u.role]||u.role)} · ${u.score} نقطة${u.banned?' · محظور':''}</span>${myCan('roles.grant')&&u.id!==me.id?`<select class="in" data-rl="${u.id}" style="margin-top:6px;padding:6px 8px"><option value="member"${u.role==='member'?' selected':''}>عضو</option><option value="moderator"${u.role==='moderator'?' selected':''}>مشرف</option><option value="admin"${u.role==='admin'?' selected':''}>أدمن</option><option value="owner"${u.role==='owner'?' selected':''}>صاحب الموقع</option></select>`:''}<div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">${myCan('users.bonus')?`<input class="in" style="width:90px;padding:6px 8px" type="number" value="${u.bonus}" data-b="${u.id}"><button class="sm" data-sb="${u.id}">حفظ النقاط</button>`:''}${u.id===me.id?'':`<button class="sm red" data-bn="${u.id}" data-v="${u.banned?0:1}">${u.banned?'فك الحظر':'حظر'}</button><button class="sm" data-mu="${u.id}">كتم</button>${myCan('users.verify')?`<button class="sm" data-vf="${u.id}" data-v="${u.verified?0:1}">${u.verified?'سحب التوثيق':'✓ وثّقه'}</button>`:''}${myCan('users.purge')?`<button class="sm red" data-pg="${u.id}">امسح رسايله</button>`:''}${myCan('gifts.grant')?`<button class="sm" data-gr="${u.id}">منحة</button>`:''}`}</div></div>`).join('')+closeX,f);
  const q=s=>$('gs').querySelectorAll(s);
  q('[data-sb]').forEach(b=>b.onclick=()=>api('/admin/users/'+b.dataset.sb,{method:'POST',body:{bonus:Number(q('[data-b="'+b.dataset.sb+'"]')[0].value)}}).then(f).catch(()=>alert('رقم غلط')));
  q('[data-mu]').forEach(b=>b.onclick=()=>{const m=prompt('الكتم بالدقايق (0 لفك الكتم)','60');if(m!==null)api('/admin/users/'+b.dataset.mu,{method:'POST',body:{mute:Number(m)}}).then(()=>alert('تم')).catch(()=>alert('مينفعش'))});
  q('[data-vf]').forEach(b=>b.onclick=()=>api('/admin/users/'+b.dataset.vf,{method:'POST',body:{verified:b.dataset.v==='1'}}).then(f));
  q('[data-pg]').forEach(b=>b.onclick=()=>{if(confirm('تمسح كل رسايله في الغرف العامة؟'))api('/admin/users/'+b.dataset.pg+'/purge',{method:'POST'}).then(r=>alert('اتمسح '+r.deleted+' رسالة'))});
+ q('[data-gr]').forEach(b=>b.onclick=()=>grantSheet(Number(b.dataset.gr)));
  q('[data-rl]').forEach(sel=>sel.onchange=()=>api('/admin/users/'+sel.dataset.rl,{method:'POST',body:{role:sel.value}}).then(async()=>{me=await api('/me');f()}).catch(()=>{alert('مينفعش');f()}));
  q('[data-bn]').forEach(b=>b.onclick=()=>api('/users/'+b.dataset.bn+'/ban',{method:'POST',body:{ban:b.dataset.v==='1'}}).then(f))};f().catch(()=>{})}
 // radio: free public arabic streams, plays outside the room view so it keeps going

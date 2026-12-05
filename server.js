@@ -83,6 +83,8 @@ const SHOP = [
   { key: 's_bg_violet', tier: 6, kind: 'bg', value: 'violet', name: 'خلفية بنفسجي', price: 800 },
   { key: 's_th_rose', tier: 6, kind: 'theme', value: 'rose', name: 'ثيم وردي', price: 900 },
   { key: 's_fr_leg', tier: 7, kind: 'frame', value: 'legend', name: 'إطار أسطوري', price: 1200 },
+  { key: 's_bo_post', tier: 1, kind: 'boost', value: 'post', name: 'تعزيز منشورك', price: 150 },
+  { key: 's_bo_group', tier: 1, kind: 'boost', value: 'group', name: 'تعزيز مجموعتك', price: 250 },
 ];
 const CHAL = [
   { tier: 1, ch1: { kind: 'msgs', goal: 10, label: 'ابعت 10 رسايل' }, ch2: { kind: 'days', goal: 2, label: 'ادخل يومين' } },
@@ -142,7 +144,7 @@ const CAN = {
   'msgs.announce': 2, 'users.view': 2, 'users.ban': 2, 'users.verify': 2, 'users.bonus': 2,
   'users.mute': 1, 'users.purge': 2, 'groups.manage': 2, 'rooms.manage': 2,
   'stats.view': 2, 'audit.view': 2, 'export': 2, 'invite': 2,
-  'roles.grant': 3, 'settings.owner': 3
+  'roles.grant': 3, 'settings.owner': 3, 'shop.free': 2, 'gifts.grant': 2
 };
 const roleOf = u => (u && ROLES[u.role] !== undefined) ? u.role : 'member';
 const can = (u, action) => ROLES[roleOf(u)] >= (CAN[action] === undefined ? 3 : CAN[action]);
@@ -262,7 +264,7 @@ app.get('/api/rooms', auth, (req, res) => {
   const rooms = db.prepare("SELECT id,name FROM lm_rooms WHERE kind='room' ORDER BY id").all();
   const dms = db.prepare("SELECT d.room_id id, u.id uid, u.nick name, u.color FROM lm_dm d JOIN lm_users u ON u.id = CASE WHEN d.a=? THEN d.b ELSE d.a END WHERE d.a=? OR d.b=?").all(me, me, me);
   const unread = id => db.prepare('SELECT COUNT(*) c FROM lm_msgs m WHERE m.room_id=? AND m.user_id!=? AND m.id>COALESCE((SELECT last_id FROM lm_reads WHERE user_id=? AND room_id=?),0)').get(id, me, me, id).c;
-  const groups = db.prepare("SELECT r.id,r.name FROM lm_rooms r JOIN lm_members m ON m.room_id=r.id WHERE r.kind='group' AND m.user_id=? ORDER BY r.id").all(me);
+  const groups = db.prepare("SELECT r.id,r.name FROM lm_rooms r JOIN lm_members m ON m.room_id=r.id WHERE r.kind='group' AND m.user_id=? ORDER BY (r.boost_until > CAST(strftime('%s','now') AS INTEGER)*1000) DESC, r.id").all(me);
   res.json({ groups: groups.map(g => ({ ...g, group: true, unread: unread(g.id) })), rooms: rooms.map(r => ({ ...r, unread: unread(r.id), pin: pinOf(r.id) })), dms: dms.map(d => ({ ...d, unread: unread(d.id) })) });
 });
 app.post('/api/rooms', auth, (req, res) => {
@@ -467,15 +469,60 @@ app.post('/api/rewards/open', auth, (req, res) => {
   if (it.src !== 'rank') { const c = CHAL[it.tier - 1][it.src]; if (!db.prepare('SELECT 1 x FROM lm_coins WHERE user_id=? AND reason=?').get(u.id, 'تحدي ' + c.label)) coinAdd(u.id, 100, 'تحدي ' + c.label); }
   res.json({ ok: true, item: { key: it.key, kind: it.kind, value: it.value, name: it.name }, coins: coinsOf(u.id) });
 });
+// المتجر: one sheet, categories, one featured item a day, everything paid in coins only
+const STORE_CATS = [
+  { key: 'frame', name: 'إطارات' }, { key: 'name', name: 'ألوان الأسماء' },
+  { key: 'stickers', name: 'الملصقات' }, { key: 'gift', name: 'الهدايا' },
+  { key: 'boost', name: 'تعزيزات' }, { key: 'theme', name: 'ثيمات' }
+];
+const GIFT_PACKS = [{ key: 'g10', amount: 10 }, { key: 'g50', amount: 50 }, { key: 'g100', amount: 100 }, { key: 'g500', amount: 500 }];
+const dayNo = () => { const d = new Date(); return d.getUTCFullYear() * 372 + d.getUTCMonth() * 31 + d.getUTCDate(); };
+const featuredOf = () => SHOP[dayNo() % SHOP.length];
+const priceOf = it => it.key === featuredOf().key ? Math.ceil(it.price * 0.8) : it.price;
+const BOOST_MS = 24 * 3600 * 1000;
+app.get('/api/store', auth, (req, res) => {
+  const u = db.prepare(`SELECT ${U_COLS} FROM lm_users WHERE id=?`).get(req.user.id);
+  const owned = ownedSet(u.id), cos = parseCos(u.cos), f = featuredOf(), free = can(req.user, 'shop.free');
+  const cats = STORE_CATS.map(c => {
+    let items;
+    if (c.key === 'gift') items = GIFT_PACKS.map(g => ({ key: g.key, name: 'هدية ' + g.amount + ' عملة', price: g.amount, kind: 'gift', gift: g.amount, owned: false, equipped: false, locked: false }));
+    else items = SHOP.filter(x => x.kind === c.key).map(x => ({ key: x.key, name: x.name, price: free ? 0 : priceOf(x), full: priceOf(x), kind: x.kind, value: x.value, owned: owned.has(x.key), equipped: cos[x.kind] === x.value, locked: !free && tierIdx(u) < x.tier - 1, tier_name: TIERS[x.tier - 1].name }));
+    return { key: c.key, name: c.name, items };
+  });
+  res.json({
+    coins: coinsOf(u.id), tier_name: TIERS[tierIdx(u)].name, free,
+    featured: { key: f.key, name: f.name, price: free ? 0 : priceOf(f), full: f.price, kind: f.kind, owned: owned.has(f.key) },
+    cats
+  });
+});
 app.post('/api/shop/buy', auth, (req, res) => {
   const it = SHOP.find(x => x.key === String(req.body.key || '')); if (!it) return res.status(404).json({ error: 'nf' });
   const u = db.prepare(`SELECT ${U_COLS} FROM lm_users WHERE id=?`).get(req.user.id);
-  if (tierIdx(u) < it.tier - 1) return res.status(403).json({ error: 'tier' });
-  if (ownedSet(u.id).has(it.key)) return res.status(409).json({ error: 'owned' });
-  const bal = coinsOf(u.id); if (bal < it.price) return res.status(402).json({ error: 'coins' });
-  if (it.price > 0) coinAdd(u.id, -it.price, 'شراء ' + it.name);
-  db.prepare('INSERT INTO lm_rewards (user_id,key) VALUES (?,?)').run(u.id, it.key);
-  res.json({ ok: true, coins: coinsOf(u.id) });
+  if (it.kind === 'gift') return res.status(422).json({ error: 'gift' }); // coin gifts go through /api/coins/gift
+  const free = can(req.user, 'shop.free'); // staff buy anything free, whatever their rank
+  if (!free && tierIdx(u) < it.tier - 1) return res.status(403).json({ error: 'tier' });
+  const price = free ? 0 : priceOf(it);
+  if (it.kind !== 'boost' && ownedSet(u.id).has(it.key)) return res.status(409).json({ error: 'owned' });
+  const bal = coinsOf(u.id); if (bal < price) return res.status(402).json({ error: 'coins' });
+  let boost = null;
+  if (it.kind === 'boost') {
+    const until = Date.now() + BOOST_MS;
+    if (it.value === 'post') {
+      const p = db.prepare('SELECT id FROM lm_posts WHERE user_id=? AND deleted=0 ORDER BY id DESC LIMIT 1').get(u.id);
+      if (!p) return res.status(422).json({ error: 'nopost' });
+      db.prepare('UPDATE lm_posts SET boost_until=? WHERE id=?').run(until, p.id); boost = { kind: 'post', id: p.id, until };
+    } else {
+      const r = db.prepare("SELECT r.id FROM lm_rooms r JOIN lm_members m ON m.room_id=r.id WHERE r.kind='group' AND r.created_by=? AND m.user_id=? ORDER BY r.id LIMIT 1").get(u.id, u.id);
+      if (!r) return res.status(422).json({ error: 'nogroup' });
+      db.prepare('UPDATE lm_rooms SET boost_until=? WHERE id=?').run(until, r.id); boost = { kind: 'group', id: r.id, until };
+    }
+    broadcast({ t: 'users' });
+  } else {
+    db.prepare('INSERT INTO lm_rewards (user_id,key) VALUES (?,?)').run(u.id, it.key);
+  }
+  if (free) { coinAdd(u.id, 0, 'شراء إداري مجاني: ' + it.name); audit(req.user.id, 'شراء إداري', it.name + ' (بدون خصم)'); }
+  else if (price > 0) coinAdd(u.id, -price, 'شراء ' + it.name);
+  res.json({ ok: true, coins: coinsOf(u.id), boost, free });
 });
 app.post('/api/cosmetics', auth, (req, res) => {
   const key = String(req.body.key || ''), clear = String(req.body.clear || '');
@@ -571,7 +618,7 @@ function postShape(r, uid) {
 }
 app.get('/api/posts', auth, (req, res) => {
   const before = Number(req.query.before) || 0;
-  const rows = db.prepare(POSTQ + (before ? ' AND p.id<?' : '') + ' ORDER BY p.id DESC LIMIT 20').all(req.user.id, ...(before ? [before] : []));
+  const rows = db.prepare(POSTQ + (before ? ' AND p.id<?' : '') + ' ORDER BY (p.boost_until > CAST(strftime(\'%s\',\'now\') AS INTEGER)*1000) DESC, p.id DESC LIMIT 20').all(req.user.id, ...(before ? [before] : []));
   res.json(rows.map(r => postShape(r, req.user.id)));
 });
 app.post('/api/posts', auth, (req, res) => {
@@ -690,6 +737,17 @@ app.post('/api/admin/users/:id', auth, need('users.view'), (req, res) => {
   if (req.body.bonus !== undefined) audit(req.user.id, 'تعديل نقاط', 'عضو ' + id + ' إلى ' + req.body.bonus);
   if (req.body.role !== undefined) audit(req.user.id, 'تغيير صلاحية', 'عضو ' + id + ' إلى ' + req.body.role);
   broadcast({ t: 'users' }); res.json({ ok: true });
+});
+// grant coins to a member: admin only, always audited, and the member hears about it
+app.post('/api/admin/grant', auth, need('gifts.grant'), (req, res) => {
+  const id = Number(req.body.user_id), t = db.prepare('SELECT id,nick FROM lm_users WHERE id=?').get(id);
+  if (!t) return res.status(404).json({ error: 'nf' });
+  const amount = Math.trunc(Number(req.body.coins));
+  if (!Number.isFinite(amount) || amount < 1 || amount > 100000) return res.status(422).json({ error: 'coins' });
+  coinAdd(id, amount, 'منحة من الإدارة');
+  audit(req.user.id, 'منحة عملات', amount + ' عملة → ' + t.nick);
+  sendUser(id, { t: 'notify', text: 'أهداك الإدارة: ' + amount + ' عملة' });
+  res.json({ ok: true, granted: amount + ' عملة' });
 });
 // more admin tools. Private 1:1 chats are never read: only counts of public-room messages are shown.
 app.get('/api/admin/stats', auth, need('stats.view'), (req, res) => {

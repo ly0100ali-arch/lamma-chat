@@ -73,3 +73,8 @@ CREATE INDEX IF NOT EXISTS lm_reports_status ON lm_reports(status, id);
 `);
 if (!db.prepare("SELECT 1 x FROM lm_rooms WHERE kind='room'").get()) db.prepare("INSERT INTO lm_rooms (name) VALUES ('العامة')").run();
 module.exports = db;
+// boosts: added last, after lm_posts exists, so a fresh database gets the column too
+for (const q of [
+  "ALTER TABLE lm_posts ADD COLUMN boost_until INTEGER NOT NULL DEFAULT 0",
+  "ALTER TABLE lm_rooms ADD COLUMN boost_until INTEGER NOT NULL DEFAULT 0",
+]) { try { db.exec(q); } catch (e) {} }
