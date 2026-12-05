@@ -185,6 +185,22 @@ app.get('/api/groups/:id/members', auth, (req, res) => {
   const id = Number(req.params.id); if (!canAccess(req.user.id, id)) return res.status(404).json({ error: 'nf' });
   res.json(db.prepare('SELECT u.id,u.username,u.nick,u.color,u.role,u.verified FROM lm_members m JOIN lm_users u ON u.id=m.user_id WHERE m.room_id=? AND u.banned=0 ORDER BY m.created_at').all(id));
 });
+// saved quick replies: private to each user, capped at 20
+app.get('/api/quick', auth, (req, res) => {
+  res.json(db.prepare('SELECT id,body FROM lm_quick WHERE user_id=? ORDER BY id DESC LIMIT 20').all(req.user.id));
+});
+app.post('/api/quick', auth, (req, res) => {
+  const body = clean(req.body.body, 300);
+  if (body.length < 1) return res.status(422).json({ error: 'empty' });
+  const c = db.prepare('SELECT COUNT(*) c FROM lm_quick WHERE user_id=?').get(req.user.id).c;
+  if (c >= 20) return res.status(422).json({ error: 'toomany' });
+  const r = db.prepare('INSERT INTO lm_quick (user_id,body) VALUES (?,?)').run(req.user.id, body);
+  res.json({ id: Number(r.lastInsertRowid), body });
+});
+app.post('/api/quick/:id/delete', auth, (req, res) => {
+  db.prepare('DELETE FROM lm_quick WHERE id=? AND user_id=?').run(Number(req.params.id), req.user.id);
+  res.json({ ok: true });
+});
 app.post('/api/dm', auth, (req, res) => {
   const other = Number(req.body.user_id), me = req.user.id;
   const target = db.prepare('SELECT id,dm_policy FROM lm_users WHERE id=? AND banned=0').get(other);

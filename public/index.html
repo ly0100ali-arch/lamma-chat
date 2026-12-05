@@ -298,9 +298,16 @@ let pendingImg=null;
 async function send(){const ta=$('msg');const body=ta.value.trim();const img=pendingImg;if(!body&&!img)return;pendingImg=null;$('plusbtn').style.outline='';ta.value='';grow();const rt=replyTo&&replyTo.id;replyTo=null;$('replying').classList.add('hidden');
  try{await api(`/rooms/${cur.id}/messages`,{method:'POST',body:{body,img,reply_to:rt}})}catch(x){ta.value=body;pendingImg=img;grow();alert(x.code==='slow'?'بتبعت بسرعة، استنى شوية':x.code==='img'?ERR.img:'الرسالة ما اتبعتتش، جرّب تاني')}}
 $('comp').onsubmit=e=>{e.preventDefault();send();$('msg').focus()};
-$('plusbtn').onclick=()=>{sheet(`<h3>المزيد</h3><button class="btn" id="pimg" style="margin-top:4px">🖼 صورة</button><button class="btn" id="pfmt" style="background:var(--panel2);color:var(--text);margin-top:8px">✍️ تنسيق الرسالة</button>${closeX}`);
+$('plusbtn').onclick=()=>{sheet(`<h3>المزيد</h3><button class="btn" id="pimg" style="margin-top:4px">🖼 صورة</button><button class="btn" id="pfmt" style="background:var(--panel2);color:var(--text);margin-top:8px">✍️ تنسيق الرسالة</button><button class="btn" id="pqk" style="background:var(--panel2);color:var(--text);margin-top:8px">⚡ ردود سريعة</button>${closeX}`);
  $('pimg').onclick=()=>{$('gm').classList.add('hidden');$('file').click()};
- $('pfmt').onclick=()=>{$('gm').classList.add('hidden');$('fmtbar').classList.remove('hidden');$('msg').focus()}};
+ $('pfmt').onclick=()=>{$('gm').classList.add('hidden');$('fmtbar').classList.remove('hidden');$('msg').focus()};
+ $('pqk').onclick=()=>quickSheet()};
+// saved quick replies: tap one to drop it in the box, save whatever is in the box now
+async function quickSheet(){let L=[];try{L=await api('/quick')}catch{}
+ sheet(`<h3>⚡ ردود سريعة</h3><p class="sub" style="font-size:13px;margin:0 0 6px">اضغط على رد يحط في الخانة، وتقدر تعدله قبل ما تبعته.</p>${L.length?L.map(q=>`<div class="lb"><div class="nm" style="white-space:normal">${esc(q.body)}</div><button class="sm" data-q="${q.id}">حطّه</button><button class="sm red" data-qd="${q.id}">حذف</button></div>`).join(''):'<p class="sub" style="margin:0;font-size:13px">لسه مفيش ردود محفوظة.</p>'}<button class="sm w" id="qsave">احفظ اللي في الخانة</button><p class="err" id="qe" style="min-height:0;margin:6px 0 0"></p>${closeX}`);
+ $('qsave').onclick=async()=>{const t=$('msg').value.trim();if(!t){$('qe').textContent='اكتب الرد في الخانة الأول';return}try{await api('/quick',{method:'POST',body:{body:t}});quickSheet()}catch(x){$('qe').textContent=x.code==='toomany'?'وصلت 20 رد محفوظ، امسح واحد':'ما اتحفظش'}};
+ $('gs').querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{const q=L.find(x=>String(x.id)===b.dataset.q);if(!q)return;const ta=$('msg');ta.value=(ta.value.trim()?ta.value.trim()+' ':'')+q.body;$('gm').classList.add('hidden');grow();ta.focus()});
+ $('gs').querySelectorAll('[data-qd]').forEach(b=>b.onclick=async()=>{try{await api('/quick/'+b.dataset.qd+'/delete',{method:'POST'});quickSheet()}catch{$('qe').textContent='ما اتمسحش'}})}
 $('fmtbar').onclick=e=>{const b=e.target.closest('button[data-f]');if(!b)return;const t=$('msg'),m=b.dataset.f,s0=t.selectionStart,e0=t.selectionEnd,v=t.value;
  t.value=v.slice(0,s0)+m+v.slice(s0,e0)+m+v.slice(e0);t.focus();t.selectionStart=s0+m.length;t.selectionEnd=e0+m.length};
 $('msg').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(hover:hover)').matches){e.preventDefault();send()}};
