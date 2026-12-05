@@ -364,7 +364,7 @@ async function rewardsSheet(){const R=await api('/rewards');me=await api('/me');
 // المتجر: one sheet, category tabs, an item of the day, and what you already own. coins only.
 async function storeSheet(tab='frame'){
  const S=await api('/store'); me=await api('/me'); const cats=S.cats;
- const cur=cats.find(c=>c.key===tab)||cats[0];
+ const cat=cats.find(c=>c.key===tab)||cats[0];
  const priceTag=it=>it.owned?'<span style="color:var(--ok);font-size:12px">مملوك</span>':`<b>${it.price}</b>`;
  const act=it=>{
   if(it.kind==='gift') return `<button class="sm" data-sg="${it.gift}">ابعت</button>`;
@@ -381,18 +381,18 @@ async function storeSheet(tab='frame'){
   if(it.kind==='deco') return `<span style="font-size:13px">${esc(nm({nick:me.nick,cos:{deco:it.value}}))}</span>`;
   if(it.kind==='theme') return `<span style="width:20px;height:20px;border-radius:6px;background:linear-gradient(135deg,var(--accent),#0f1720);display:inline-block;flex:none"></span>`;
   return `<span style="color:var(--accent)">${SIC(it.kind,18)}</span>`;};
- const owned=cur.items.filter(i=>i.owned);
+ const owned=cat.items.filter(i=>i.owned);
  sheet(`<h3>المتجر</h3>
  <div class="lb" style="background:var(--panel2);border-radius:12px;padding:10px;border:0"><div class="nm" style="display:flex;align-items:center;gap:8px">${MIS2('crown','#e3b341',18)}<div>مميز النهاردة<div class="sub" style="font-size:11.5px;margin:0">${esc(S.featured.name)} · <b style="color:var(--accent)">${S.featured.price}</b> <span style="text-decoration:line-through;opacity:.6">${S.featured.full}</span></div></div></div><div class="rws">${S.featured.owned?'<span style="color:var(--ok);font-size:12px">مملوك</span>':S.featured.locked?`<span class="sub" style="font-size:11.5px;margin:0">من رتبة ${esc(S.featured.tier_name)}</span>`:`<button class="sm" data-sbuy="${S.featured.key}">اشتري</button>`}</div></div>
- <div style="display:flex;gap:6px;overflow-x:auto;margin:10px 0 6px;padding-bottom:2px">${cats.map(c=>`<button class="seg ${c.key===cur.key?'on':''}" data-st="${c.key}" style="white-space:nowrap;flex:none">${c.name}</button>`).join('')}</div>
+ <div style="display:flex;gap:6px;overflow-x:auto;margin:10px 0 6px;padding-bottom:2px">${cats.map(c=>`<button class="seg ${c.key===cat.key?'on':''}" data-st="${c.key}" style="white-space:nowrap;flex:none">${c.name}</button>`).join('')}</div>
  <div class="lb" style="border:0;padding:2px 2px 6px"><div class="nm">رصيدك</div><b>${S.unlimited?'∞':S.coins+' عملة'}</b></div>
- ${cur.items.length?cur.items.map(it=>`<div class="rw"><span style="display:flex;align-items:center;gap:8px">${prev(it)}<span>${esc(it.name)}${it.kind==='boost'?'<div class="sub" style="font-size:11px;margin:0">24 ساعة</div>':''}</span></span><span class="rws">${priceTag(it)}${act(it)}</span></div>`).join(''):'<p class="sub" style="margin:0">مفيش حاجات هنا لسه.</p>'}
+ ${cat.items.length?cat.items.map(it=>`<div class="rw"><span style="display:flex;align-items:center;gap:8px">${prev(it)}<span>${esc(it.name)}${it.kind==='boost'?'<div class="sub" style="font-size:11px;margin:0">24 ساعة</div>':''}</span></span><span class="rws">${priceTag(it)}${act(it)}</span></div>`).join(''):'<p class="sub" style="margin:0">مفيش حاجات هنا لسه.</p>'}
  ${owned.length?`<div class="sec">معاك</div>`+owned.map(it=>`<div class="rw"><span style="display:flex;align-items:center;gap:8px">${prev(it)}<span>${esc(it.name)}</span></span><span class="rws">${it.equipped?'<span style="color:var(--ok);font-size:12px">مستخدم</span>':`<button class="sm" data-sus="${it.key}">استخدم</button>`}</span></div>`).join(''):''}
  <p class="sub" style="font-size:11.5px;margin:10px 0 0">كل حاجة هنا بالعملات بس. مفيش فلوس حقيقية ومفيش دفع.</p>${closeX}`);
  $('gs').querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>storeSheet(b.dataset.st));
- $('gs').querySelectorAll('[data-sbuy]').forEach(b=>b.onclick=async()=>{try{await saved(b,()=>api('/shop/buy',{method:'POST',body:{key:b.dataset.sbuy}}));me=await api('/me');boot2();storeSheet(cur.key)}catch(x){alert(x.code==='coins'?'رصيدك مش كفاية':x.code==='nopost'?'انشر منشور الأول وبعدين عزّزه':x.code==='nogroup'?'اعمل مجموعة الأول وبعدين عزّزها':x.code==='tier'?'الحاجة دي في رتبة أعلى':'ما اشتريتش')}});
- $('gs').querySelectorAll('[data-sus]').forEach(b=>b.onclick=async()=>{try{await api('/cosmetics',{method:'POST',body:{key:b.dataset.sus}});me=await api('/me');applyCos(me);boot2();if(cur)openRoom(cur.id);storeSheet(cur.key)}catch{alert('ما اتظبطش')}});
- $('gs').querySelectorAll('[data-sbu]').forEach(b=>b.onclick=async()=>{try{await saved(b,()=>api('/shop/buy',{method:'POST',body:{key:b.dataset.sbu}}));me=await api('/me');storeSheet(cur.key)}catch(x){alert(x.code==='coins'?'رصيدك مش كفاية':x.code==='nopost'?'انشر منشور الأول وبعدين عزّزه':x.code==='nogroup'?'اعمل مجموعة الأول وبعدين عزّزها':'ما اشتريتش')}});
+ $('gs').querySelectorAll('[data-sbuy]').forEach(b=>b.onclick=async()=>{try{await saved(b,()=>api('/shop/buy',{method:'POST',body:{key:b.dataset.sbuy}}));me=await api('/me');boot2();storeSheet(cat.key)}catch(x){alert(x.code==='coins'?'رصيدك مش كفاية':x.code==='nopost'?'انشر منشور الأول وبعدين عزّزه':x.code==='nogroup'?'اعمل مجموعة الأول وبعدين عزّزها':x.code==='tier'?'الحاجة دي في رتبة أعلى':'ما اشتريتش')}});
+ $('gs').querySelectorAll('[data-sus]').forEach(b=>b.onclick=async()=>{try{await api('/cosmetics',{method:'POST',body:{key:b.dataset.sus}});me=await api('/me');applyCos(me);boot2();if(cur)openRoom(cur.id);storeSheet(cat.key)}catch{alert('ما اتظبطش')}});
+ $('gs').querySelectorAll('[data-sbu]').forEach(b=>b.onclick=async()=>{try{await saved(b,()=>api('/shop/buy',{method:'POST',body:{key:b.dataset.sbu}}));me=await api('/me');storeSheet(cat.key)}catch(x){alert(x.code==='coins'?'رصيدك مش كفاية':x.code==='nopost'?'انشر منشور الأول وبعدين عزّزه':x.code==='nogroup'?'اعمل مجموعة الأول وبعدين عزّزها':'ما اشتريتش')}});
  $('gs').querySelectorAll('[data-sg]').forEach(b=>b.onclick=()=>giftPick(Number(b.dataset.sg)));
 }
 async function giftPick(amount){const L=await api('/users');
@@ -482,7 +482,7 @@ function drawRooms(){const one=r=>`<button class="room ${cur&&cur.id===r.id?'on'
  $('newroom').onclick=()=>{closeSide();$('modal').classList.remove('hidden');$('mform').scrollTop=0;$('mname').value='';$('merr').textContent='';$('mname').focus()};
  if($('newgroup'))$('newgroup').onclick=()=>{closeSide();groupSheet()};$('foldersbtn').onclick=()=>{closeSide();foldersSheet()};
  $('rooms').querySelectorAll('.room[data-id]').forEach(b=>b.onclick=()=>{openRoom(Number(b.dataset.id));closeSide()})}
-async function openRoom(id){cur=rooms.find(r=>r.id===id);localStorage.lmRoom=id;unread[id]=0;noMore=false;replyTo=null;$('replying').classList.add('hidden');$('rname').textContent=ico(cur)+cur.name;const isGrp=!!cur.group,isOwn=isGrp&&myCan('groups.manage');if(!isGrp&&!cur.dm&&pendingImg){pendingImg=null;$('sendb').style.outline=''}setSendIcon();$('leave').classList.toggle('hidden',!isGrp||isOwn);$('gadm').classList.toggle('hidden',!isOwn);drawRooms();drawTyping();drawPin();
+async function openRoom(id){cur=rooms.find(r=>r.id===id);if(!cur)return;localStorage.lmRoom=id;unread[id]=0;noMore=false;replyTo=null;$('replying').classList.add('hidden');$('rname').textContent=ico(cur)+cur.name;const isGrp=!!cur.group,isOwn=isGrp&&myCan('groups.manage');if(!isGrp&&!cur.dm&&pendingImg){pendingImg=null;$('sendb').style.outline=''}setSendIcon();$('leave').classList.toggle('hidden',!isGrp||isOwn);$('gadm').classList.toggle('hidden',!isOwn);drawRooms();drawTyping();drawPin();
  $('list').innerHTML='<div class="empty">...</div>';msgs=await api(`/rooms/${id}/messages`);if(!cur||cur.id!==id)return;noMore=msgs.length<50;render(true);api(`/rooms/${id}/read`,{method:'POST'}).catch(()=>{})}
 function render(bottom){const l=$('list');const keep=l.scrollHeight-l.scrollTop;let h='',lastDay='';
  if(!msgs.length)h='<div class="empty">لسه مفيش رسايل. ابدأ إنت 👋</div>';
