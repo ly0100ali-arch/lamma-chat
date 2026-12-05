@@ -456,12 +456,20 @@ async function showMe(){closeSide();me=await api('/me');const bio=(await api('/p
  let col=me.color;$('gs').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{col=Number(b.dataset.c);$('gs').querySelectorAll('[data-c]').forEach(x=>x.style.border='0');b.style.border='3px solid var(--text)'});
  $('pmore').onclick=()=>settingsMore();
  $('psave').onclick=async()=>{const E=$('pse');const v=$('pbio').value.trim();try{await api('/me',{method:'POST',body:{nick:$('pn').value,color:col,status:v.slice(0,40),bio:v}});me=await api('/me');boot2();E.style.color='var(--ok)';E.textContent='اتحفظ'}catch{E.style.color='var(--danger)';E.textContent='الاسم قصير'}}}
+// one job per screen: changing the password gets its own sheet
+function pwSheet(){sheet(`<h3>تغيير كلمة السر</h3>
+ <div class="sec">كلمة السر الحالية</div><input class="in" id="pc" type="password" autocomplete="current-password">
+ <div class="sec">كلمة السر الجديدة</div><input class="in" id="pnw" type="password" placeholder="6 حروف على الأقل" autocomplete="new-password">
+ <button class="btn" id="ppw" style="margin-top:16px">حفظ</button><p class="err" id="pe" style="min-height:0;margin:6px 0 0"></p>
+ <button class="sm w" id="pwb" style="margin-top:8px">⬅ رجوع</button>${closeX}`);
+ $('pwb').onclick=()=>settingsMore();
+ $('ppw').onclick=async()=>{const E=$('pe');try{await api('/password',{method:'POST',body:{current:$('pc').value,password:$('pnw').value}});E.style.color='var(--ok)';E.textContent='اتغيّرت كلمة السر';$('pc').value=$('pnw').value=''}catch(x){E.style.color='var(--danger)';E.textContent=x.code==='password'?ERR.password:'كلمة السر الحالية غلط'}}}
 // everything that used to crowd the account sheet lives here: points, verification, password, privacy, theme, admin, sign out
 async function settingsMore(){me=await api('/me');const n=me.next;const pct=n?Math.min(100,Math.round(me.score/n.min*100)):100;
  sheet(`<h3>⚙ إعدادات تانية</h3>
  <div class="sec">نقطك ورتبتك</div><div class="sub" style="margin:0;font-size:13px">${me.tier_name} · ${me.score} نقطة${n?' · باقي '+(n.min-me.score)+' للرتبة '+n.name:' · وصلت لأعلى رتبة'}</div><div class="bar"><div style="width:${pct}%"></div></div>
  <div class="sec">كود التوثيق (اختياري)</div>${me.verified?'<div style="color:#1d9bf0;font-weight:700;margin-top:6px">✓ حسابك موثّق</div>':'<input class="in" id="pvc" dir="ltr" autocapitalize="none" autocomplete="off" placeholder="كود التوثيق"><button class="sm w" id="pvb">تفعيل</button><p class="err" id="pve" style="min-height:0;margin:6px 0 0"></p>'}
- <div class="sec">تغيير كلمة السر</div><input class="in" id="pc" type="password" placeholder="كلمة السر الحالية" autocomplete="current-password"><input class="in" id="pnw" type="password" placeholder="الجديدة (6 على الأقل)" style="margin-top:8px" autocomplete="new-password"><button class="sm w" id="ppw">غيّر كلمة السر</button><p class="err" id="pe" style="min-height:0;margin:6px 0 0"></p>
+ <div class="sec">كلمة السر</div><button class="sm w" id="ppwrow">تغيير كلمة السر</button>
  <div class="sec">الخصوصية</div><button class="swrow" id="pho"><span class="lbl">آخر ظهور ظاهر</span><span class="sw ${me.hide_online?'':'on'}"><i></i></span></button>
  <div class="swrow" style="flex-direction:column;align-items:stretch;gap:8px"><span class="lbl">من يمكنه إرسال الرسائل إليك</span><div style="display:flex;gap:8px"><button class="seg ${me.dm_policy!=='nobody'?'on':''}" data-dm2="all">الكل</button><button class="seg ${me.dm_policy==='nobody'?'on':''}" data-dm2="nobody">عدم المراسلة</button></div></div>
  <div class="sec">المظهر</div><button class="sm w" id="pth">${document.documentElement.dataset.theme==='light'?'☀️ الوضع الحالي: فاتح':'🌙 الوضع الحالي: غامق'}</button>
@@ -470,7 +478,7 @@ async function settingsMore(){me=await api('/me');const n=me.next;const pct=n?Ma
  <button class="sm w" id="pback">⬅ رجوع لحسابي</button>${closeX}`);
  $('pback').onclick=()=>showMe();
  if($('pvb'))$('pvb').onclick=async()=>{try{await api('/verify',{method:'POST',body:{code:$('pvc').value}});me=await api('/me');boot2();settingsMore()}catch(x){$('pve').textContent=x.code==='slow'?ERR.slow:'كود التوثيق غلط'}};
- $('ppw').onclick=async()=>{try{await api('/password',{method:'POST',body:{current:$('pc').value,password:$('pnw').value}});$('pe').style.color='var(--ok)';$('pe').textContent='اتغيّرت كلمة السر';$('pc').value=$('pnw').value=''}catch(x){$('pe').style.color='var(--danger)';$('pe').textContent=x.code==='password'?ERR.password:'كلمة السر الحالية غلط'}};
+ $('ppwrow').onclick=()=>pwSheet();
  $('pho').onclick=async()=>{try{const r=await api('/privacy',{method:'POST',body:{hide_online:!me.hide_online,dm_policy:me.dm_policy}});me.hide_online=r.hide_online;settingsMore()}catch{$('pe').textContent='ما اتحفظش'}};
  $('gs').querySelectorAll('[data-dm2]').forEach(b=>b.onclick=async()=>{try{const r=await api('/privacy',{method:'POST',body:{hide_online:me.hide_online,dm_policy:b.dataset.dm2}});me.dm_policy=r.dm_policy;settingsMore()}catch{$('pe').textContent='ما اتحفظش'}});
  $('pth').onclick=()=>{const l=document.documentElement.dataset.theme!=='light';document.documentElement.dataset.theme=l?'light':'';localStorage.lmTheme=l?'light':'dark';$('pth').textContent=l?'☀️ الوضع الحالي: فاتح':'🌙 الوضع الحالي: غامق'};
