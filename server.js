@@ -231,7 +231,7 @@ app.get('/api/admin/export.csv', auth, owner, (req, res) => {
   const q = v => '"' + String(v).replace(/"/g, '""') + '"';
   const rows = db.prepare(`SELECT ${U_COLS},created_at FROM lm_users ORDER BY id`).all().map(u => { const t = tierOf(u); return [u.id, u.username, u.nick, u.role, u.banned ? 'banned' : 'active', t.score, t.tier_name, u.msg_count, u.active_days, u.created_at].map(q).join(','); });
   audit(req.user.id, 'تصدير الأعضاء', rows.length + ' عضو');
-  res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="lamma-members.csv"' });
+  res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="wavio-members.csv"' });
   res.send('\ufeffid,username,nick,role,status,points,tier,messages,active_days,joined\n' + rows.join('\n') + '\n');
 });
 app.post('/api/admin/users/:id/purge', auth, owner, (req, res) => {
@@ -241,7 +241,7 @@ app.post('/api/admin/users/:id/purge', auth, owner, (req, res) => {
   audit(req.user.id, 'حذف كل رسائل عضو', 'عضو ' + id + ' (' + ids.length + ' رسالة)'); res.json({ ok: true, deleted: ids.length });
 });
 app.post('/api/admin/invite', auth, owner, (req, res) => {
-  if (req.body.action === 'rotate') { const c = 'lamma-' + crypto.randomBytes(6).toString('hex'); putSet('invite', c); putSet('closed', '0'); audit(req.user.id, 'تغيير كود الدعوة', ''); return res.json({ invite: c, closed: false }); }
+  if (req.body.action === 'rotate') { const c = 'wavio-' + crypto.randomBytes(6).toString('hex'); putSet('invite', c); putSet('closed', '0'); audit(req.user.id, 'تغيير كود الدعوة', ''); return res.json({ invite: c, closed: false }); }
   if (req.body.action === 'close' || req.body.action === 'open') { putSet('closed', req.body.action === 'close' ? '1' : '0'); audit(req.user.id, req.body.action === 'close' ? 'قفل التسجيل' : 'فتح التسجيل', ''); return res.json({ invite: inviteCode(), closed: req.body.action === 'close' }); }
   res.status(422).json({ error: 'action' });
 });
@@ -289,8 +289,8 @@ app.get('/api/stream', auth, (req, res) => {
 });
 app.post('/api/rooms/:id/typing', auth, (req, res) => { const id = Number(req.params.id); if (canAccess(req.user.id, id)) broadcastRoom(id, { t: 'typing', room_id: id, id: req.user.id, nick: req.user.nick }); res.json({ ok: true }); });
 
-app.get('/manifest.json', (q, r) => r.json({ name: 'لمّة', short_name: 'لمّة', lang: 'ar', dir: 'rtl', start_url: '/', display: 'standalone', background_color: '#0f1720', theme_color: '#0f1720', icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }] }));
+app.get('/manifest.json', (q, r) => r.json({ name: 'WAVIO', short_name: 'WAVIO', description: 'Connect Without Limits', lang: 'ar', dir: 'rtl', start_url: '/', display: 'standalone', background_color: '#0f1720', theme_color: '#0f1720', icons: [{ src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }] }));
 app.use(express.static(path.join(__dirname, 'public'), { maxAge: '5m' }));
 app.use((req, res) => res.status(404).sendFile(path.join(__dirname, 'public', 'index.html')));
 const PORT = process.env.PORT || 3040;
-app.listen(PORT, () => console.log('Lamma listening on ' + PORT));
+app.listen(PORT, () => console.log('WAVIO listening on ' + PORT));
